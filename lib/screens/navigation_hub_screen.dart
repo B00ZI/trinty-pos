@@ -133,7 +133,7 @@ class _NavigationHubScreenState extends ConsumerState<NavigationHubScreen> {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
                 content:
-                    Text('Accès au Dashboard restreint aux administrateurs')),
+                    Text('Accès au tableau de bord restreint aux administrateurs')),
           );
         }
         return;
@@ -264,7 +264,7 @@ class _NavigationHubScreenState extends ConsumerState<NavigationHubScreen> {
                       ),
                     _HubCard(
                       icon: Icons.analytics_rounded,
-                      title: 'Dashboard',
+                      title: 'Tableau de bord',
                       subtitle: 'Statistiques et métriques',
                       color: AppColors.success,
                       onTap: () => _navigateTo(AppRoutes.dashboard),

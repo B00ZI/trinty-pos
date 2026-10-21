@@ -45,7 +45,7 @@ class WeeklyPerformanceChart extends StatefulWidget {
   const WeeklyPerformanceChart({
     super.key,
     required this.store,
-    this.title = 'Weekly Performance',
+    this.title = 'Performance de la semaine',
     this.maxYValue = 2000.0,
   });
 
@@ -208,7 +208,7 @@ class _WeeklyPerformanceChartState extends State<WeeklyPerformanceChart> {
   }
 
   String _getDayName(int weekday) {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const days = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'];
     return days[weekday - 1];
   }
 
@@ -241,9 +241,9 @@ class _WeeklyPerformanceChartState extends State<WeeklyPerformanceChart> {
 
     return Column(
       children: [
-        // Revenue Overview Card
+        // Carte : aperçu des recettes
         _buildOverviewCard(
-          title: 'Revenue Overview',
+          title: 'Aperçu des recettes',
           totalLabel: '${totalRevenue.toStringAsFixed(2)} DH',
           trendPercent: _revenueTrend,
           chart: DashboardLineChart(
@@ -255,9 +255,9 @@ class _WeeklyPerformanceChartState extends State<WeeklyPerformanceChart> {
         ),
         const SizedBox(height: 20),
 
-        // Orders Overview Card
+        // Carte : aperçu des commandes
         _buildOverviewCard(
-          title: 'Orders Overview',
+          title: 'Aperçu des commandes',
           totalLabel: '$totalOrders',
           trendPercent: _ordersTrend,
           chart: DashboardBarChart(
@@ -268,9 +268,9 @@ class _WeeklyPerformanceChartState extends State<WeeklyPerformanceChart> {
         ),
         const SizedBox(height: 20),
 
-        // Profit Overview Card
+        // Carte : aperçu du bénéfice
         _buildOverviewCard(
-          title: 'Profit Overview',
+          title: 'Aperçu du bénéfice',
           totalLabel: '${totalProfit.toStringAsFixed(2)} DH',
           trendPercent: _profitTrend,
           chart: DashboardLineChart(
@@ -328,7 +328,7 @@ class _WeeklyPerformanceChartState extends State<WeeklyPerformanceChart> {
                 child: const Row(
                   children: [
                     Text(
-                      'Weekly',
+                      '7 jours',
                       style: TextStyle(
                         fontSize: 11,
                         color: AppColors.ink3,

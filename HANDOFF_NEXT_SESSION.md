@@ -77,10 +77,11 @@ workflow rules, environment commands, what's done, what's next.
   test/batch2_money_parser_test.dart test/batch3_business_day_test.dart
   test/batch4_backup_and_guards_test.dart test/p63_history_today_test.dart
   test/batch5_auth_and_errors_test.dart test/batch6_platform_and_live_test.dart
-  test/batch7_categories_test.dart test/batch8_dashboard_trend_test.dart`) —
+  test/batch7_categories_test.dart test/batch8_dashboard_trend_test.dart
+  test/batch9_french_strings_test.dart`) —
   bare `flutter test` hung once, and there is no `test/objectbox_test.dart`
   (`test/widget_test.dart` was deleted in batch 6 — broken template). Baseline:
-  **98/98 pass**.
+  **100/100 pass**.
 - Real-store tests need `objectbox.dll` on PATH:
   add `;C:\Users\HP\Documents\bozi\trinty-pos-2.0.0.2\build\windows\x64\runner\Debug`
   to `$env:Path` before `flutter test`; without it the batch3 store group **skips
@@ -116,6 +117,7 @@ workflow rules, environment commands, what's done, what's next.
 | Batch 7 | (commit of 2026-10-20, see git log) | **P21 ✅** — owner: "do p21". Categories stay linked by NAME (deliberate: ids would need schema + codegen), and `lib/service/category_service.dart` owns the 3 rules that keep the live link true: **rename cascades** to every product behind the old name in ONE write transaction (`putKeepingProducts`) — products can never be orphaned again; **delete refused while products use it** (count in the French message, checked BEFORE the admin PIN); **edit keeps `displayOrder`** (the old dialog rebuilt the entity without it → every edited category reset to 0 and jumped to the front) and **new categories append at the end** (same old bug: created with 0 = front). Legacy orphans (made before this fix) are NOT auto-repaired — the owner is asked
 about them (question inlined in section 4). 8 new tests (`test/batch7_categories_test.dart`: 5 service + 3 through the real dialog/card) |
 | Batch 8 | (commit of 2026-10-21, see git log) | **P25 ✅** — owner: "go ahad and fix the fake numbers problem on dashbord" (the UI pass itself re-parked: "im planing to do big fix for cosestent ui and colors and better ux… another session"). The dashboard's 3 overview chips (Revenue/Orders/Profit) were hardcoded fiction (`+ 12.5%` `+ 8.4%` `+ 18.7%`, always green). Now `computeTrendPercent` (charts.dart) compares **these 7 days vs the previous 7** — green `+x.x %` up, red `-x.x %` down — and the chip **hides** when the previous week was empty (nothing honest to compare → no invented number). Same chip, real value. 6 new tests (`test/batch8_dashboard_trend_test.dart`: 4 math rules + 2 real-DB widget tests: −50.0 % on a real half-as-good week, no chip on a first week) |
+| Batch 9 | (commit of 2026-10-21, see git log) | **P40 ✅ + old-UI-files cleanup** — owner: "chek thos files if ther any thing importent if not ucan remove them… also… the snaky english things u can fix those". `UI_MODERNIZATION_PLAN.md` checked → removed (all important content already in PROBLEMS.md rows + `theme/app_colors.dart` + git history; the PDR itself was never in this repo). Every user-visible English leak fixed: "Dashboard" → "Tableau de bord" (page + hub card), metric cards → "Recettes/Commandes/Dépenses/Bénéfice", chart cards → "Aperçu des …", "Weekly" chip → "7 jours", day names → "Lun…Dim", date filter no longer prints English months, expense widget fully French ("Ajouter une dépense"…), printed-ticket lines → "Caisse moderne"/"Aucun article"/"Easify", Android notification channel → "Alertes parties de jeu" (id kept). Dev panel stays English on purpose (PIN 9999). **Guard test** `test/batch9_french_strings_test.dart` scans `lib/` so English can never sneak back. 2 new tests → **100/100**, analyze 155 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Earlier (pre-batch, security/DB) | per Decisions log in PROBLEMS.md | P01 ⚠️ keep · P02 ✅ · P03 ✅ (dev panel PIN 9999) · P04 ✅ (PIN-gated maintenance) · P05 ⚠️ by design · P06 ✅ · P07 ✅ (desktop DB in %LOCALAPPDATA%) · P08 ✅ fail-closed activation · P09 ⚠️ · P10 ⚠️ (owner must back up debug.keystore) · P11 ❌ not a problem · P12 ✅ transactions · P59 ✅ category dropdown crash |
 
 ## 4. What's NEXT (in order)
@@ -136,15 +138,23 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    (owner's informed call on the public repo). Old tablets stay on their old
    app (their key is lost — owner accepted; migration = nice-to-have, not
    needed).
-3. **Leftovers, individually yes/no**: P20 (ObjectBox indexes — **codegen risk: requires
-   objectbox.g.dart regeneration which HANGS; propose deferring or doing on another
-   machine**), P46 (repository layer drift — recommend defer), P48
-   (pointycastle override in license path — keep, owner decided). ~~P21~~ done in batch 7.
-4. **Section D UI items** — the owner plans his own dedicated session for the
-   big UI/colors/UX fix (his call 2026-10-21): P38 P39 P40 P41 P58 (~~P25~~
-   done in batch 8 — it was correctness, not design). Note from P51: if the
-   owner ever wants fancy fonts offline on tablets, bundle google_fonts TTFs
-   as assets (needs a yes).
+3. **Leftovers, individually yes/no** (re-checked 2026-10-21 while hunting for
+   non-UI problems — nothing new found): P20 (ObjectBox indexes — **codegen risk:
+   requires objectbox.g.dart regeneration which HANGS; propose deferring or doing
+   on another machine**), P46 (repository layer drift — recommend defer), P48
+   (pointycastle override in license path — keep, owner decided). ~~P21~~ done
+   in batch 7, ~~P40~~ done in batch 9.
+4. **Section D UI items — the owner's own pass, SECTION BY SECTION, starting
+   with Settings** (his call 2026-10-21): remaining **P38** (teal theme — decide
+   keep vs swap; all colours live in `theme/app_colors.dart`, one-file swap),
+   **P39** (order-screen card/cart sizes back to spec), **P41** (image
+   `errorBuilder` fallback on product/category cards), **P58** (tap-to-select
+   products, no long-press; multi-select delete proposed — design not yet
+   approved). ~~P25~~ done in batch 8 (correctness, not design); ~~P40~~ done
+   in batch 9 (English leaks; `.arb` multi-language skipped — French-only
+   market). Note from P51: if the owner ever wants fancy fonts offline on
+   tablets, bundle google_fonts TTFs as assets (needs a yes). After the pass:
+   fresh Windows build + fresh APK (§6).
 
 ## 5. Per-batch definition of done
 

@@ -164,7 +164,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   const SizedBox(width: AppSpacing.space2),
                   const Expanded(
                     child: Text(
-                      'Dashboard',
+                      'Tableau de bord',
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w700,
@@ -211,7 +211,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           Expanded(
                             child: Text(
                               params.startDate != null && params.endDate != null
-                                  ? '${DateFormat('MMM dd').format(params.startDate!)} – ${DateFormat('MMM dd, yyyy').format(params.endDate!)}'
+                                  // P40: the old month-name pattern printed
+                                  // English months ("Oct 19").
+                                  ? '${DateFormat('dd/MM').format(params.startDate!)} – ${DateFormat('dd/MM/yyyy').format(params.endDate!)}'
                                   : 'Période Actuelle',
                               style: const TextStyle(
                                 fontSize: 13,
@@ -303,7 +305,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     children: [
                       Expanded(
                         child: InfoCard(
-                          title: "Revenue",
+                          title: 'Recettes',
                           value:
                               '${metrics.todayRevenue.toStringAsFixed(2)} DH',
                           icon: Icons.attach_money,
@@ -319,7 +321,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         child: GestureDetector(
                           onTap: _showUnitsSoldPopup,
                           child: InfoCard(
-                            title: 'Orders',
+                            title: 'Commandes',
                             value: '${metrics.todayOrderCount.toInt()}',
                             icon: Icons.shopping_bag_outlined,
                             color: AppColors.completed,
@@ -337,7 +339,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                     children: [
                       Expanded(
                         child: InfoCard(
-                          title: 'Spend',
+                          title: 'Dépenses',
                           value: '${metrics.todayExpenses.toInt()} DH',
                           icon: Icons.credit_card_outlined,
                           color: AppColors.info,
@@ -350,7 +352,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       const SizedBox(width: AppSpacing.space3),
                       Expanded(
                         child: InfoCard(
-                          title: 'Profit',
+                          title: 'Bénéfice',
                           value: '${metrics.todayProfit.toStringAsFixed(2)} DH',
                           icon: Icons.trending_up,
                           color: AppColors.warning,
@@ -370,7 +372,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
 
             WeeklyPerformanceChart(
               store: ref.read(objectBoxProvider).store,
-              title: 'Weekly Performance',
+              title: 'Performance de la semaine',
               maxYValue: 2000.0,
             ),
 

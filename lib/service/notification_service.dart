@@ -42,8 +42,8 @@ class NotificationService {
       const details = NotificationDetails(
           android: AndroidNotificationDetails(
         'game_sessions_alerts',
-        'Game Session Alerts',
-        channelDescription: 'High priority alerts for finished games',
+        'Alertes parties de jeu',
+        channelDescription: 'Alertes prioritaires pour les parties terminées',
         importance: Importance.max,
         priority: Priority.high,
         playSound: true,

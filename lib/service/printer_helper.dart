@@ -280,7 +280,7 @@ class PrinterHelper {
         ),
       ),
       PosColumn(
-        text: 'Modern Point of Sale',
+        text: 'Caisse moderne',
         width: 4,
         styles: const PosStyles(align: PosAlign.right),
       ),
@@ -355,7 +355,7 @@ class PrinterHelper {
         return img.copyResize(im, width: 200);
       });
       if (resized == null) {
-        throw Exception('Failed to decode image');
+        throw Exception('Image illisible');
       }
 
       // Directly print using built-in ESC/POS image handling
@@ -370,7 +370,7 @@ class PrinterHelper {
   static void _printItems(NetworkPrinter printer, List<ReceiptItem> items) {
     if (items.isEmpty) {
       printer.text(
-        'No items to display',
+        'Aucun article',
         styles: const PosStyles(align: PosAlign.center, bold: true),
       );
       return;
@@ -491,7 +491,7 @@ class PrinterHelper {
         : null;
     final storeName = storeConfig?.storeName?.isNotEmpty == true
         ? storeConfig!.storeName!
-        : 'Easify POS System';
+        : 'Easify';
 
     // P32/P37: the connection is INSIDE the try — an unreachable printer
     // used to throw before the catcher and die silently.
