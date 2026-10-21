@@ -22,6 +22,9 @@ class GamesSettingsSection extends ConsumerStatefulWidget {
 class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
   late final Box<GamePost> _postBox;
   late final Box<PartyTier> _tierBox;
+  // P64: ONE rate controller for the life of this section (the old code
+  // created a fresh one on EVERY rebuild and freed none of them).
+  late final TextEditingController _rateController;
   List<GamePost> _posts = [];
   List<PartyTier> _tiers = [];
   bool _showGames = false;
@@ -33,7 +36,16 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
     _postBox = widget.objectbox.gamePostBox;
     _tierBox = widget.objectbox.partyTierBox;
     _loadData();
+    _rateController = TextEditingController(
+      text: _tiers.isNotEmpty ? _tiers.first.ratePerHour.toString() : '',
+    );
     _loadSettings();
+  }
+
+  @override
+  void dispose() {
+    _rateController.dispose();
+    super.dispose();
   }
 
   Future<void> _loadSettings() async {
@@ -63,24 +75,13 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
   }
 
   Future<void> _addPost() async {
-    final controller = TextEditingController(text: 'Poste ${_posts.length + 1}');
+    // P64: the dialog owns its controller (freed after the closing
+    // animation) — the old closure-style dialog leaked it, and freeing
+    // it right after the await (the other wrong extreme) red-screens.
     final label = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Ajouter un Poste'),
-        content: TextField(controller: controller, decoration: const InputDecoration(labelText: 'Nom du poste'), autofocus: true),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, controller.text),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentYellow,
-              foregroundColor: AppColors.payNowText,
-            ),
-            child: const Text('Ajouter'),
-          ),
-        ],
-      ),
+      builder: (context) => _LabelInputDialog(
+          initial: 'Poste ${_posts.length + 1}'),
     );
     if (label != null && label.trim().isNotEmpty) {
       _postBox.put(GamePost(label: label.trim()));
@@ -89,9 +90,6 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
   }
 
   Widget _buildTierSection() {
-    final rateController = TextEditingController(
-      text: _tiers.isNotEmpty ? _tiers.first.ratePerHour.toString() : '',
-    );
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
     return Card(
@@ -106,7 +104,7 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
               children: [
                 Expanded(
                   child: TextField(
-                    controller: rateController,
+                    controller: _rateController,
                     decoration: const InputDecoration(labelText: 'Prix par Heure (DH)'),
                     keyboardType: const TextInputType.numberWithOptions(decimal: true),
                   ),
@@ -114,7 +112,7 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
                 const SizedBox(width: 12),
                 ElevatedButton(
                   onPressed: () {
-                    final rate = MoneyParser.parse(rateController.text);
+                    final rate = MoneyParser.parse(_rateController.text);
                     if (rate != null) {
                       final tier = _tiers.isNotEmpty ? _tiers.first : PartyTier(label: 'Tarif Standard', ratePerHour: rate);
                       tier.ratePerHour = rate;
@@ -248,4 +246,56 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
   }
 
 // Removed _buildTierList
+}
+
+/// P64: "Ajouter un Poste" — the dialog owns its text controller and
+/// frees it in dispose(), after the closing animation (the old inline
+/// dialog leaked the controller on every open).
+class _LabelInputDialog extends StatefulWidget {
+  final String initial;
+  const _LabelInputDialog({required this.initial});
+
+  @override
+  State<_LabelInputDialog> createState() => _LabelInputDialogState();
+}
+
+class _LabelInputDialogState extends State<_LabelInputDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initial);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Ajouter un Poste'),
+      content: TextField(
+        controller: _controller,
+        decoration: const InputDecoration(labelText: 'Nom du poste'),
+        autofocus: true,
+      ),
+      actions: [
+        TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annuler')),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.accentYellow,
+            foregroundColor: AppColors.payNowText,
+          ),
+          child: const Text('Ajouter'),
+        ),
+      ],
+    );
+  }
 }

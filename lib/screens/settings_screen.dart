@@ -461,101 +461,21 @@ class _UserManagementSectionState extends ConsumerState<UserManagementSection> {
     final existingNames =
         _users.map((u) => u.name).toList(growable: false);
 
-    final nameController = TextEditingController();
-    final pinController = TextEditingController();
-    final confirmPinController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    final result = await showDialog<bool>(
+    // P64: the dialog OWNS its text controllers and frees them in its own
+    // dispose() — i.e. only after it has really left the screen. The old
+    // code freed them right after `await showDialog`, while the dialog was
+    // still visible during its closing animation: its fields rebuilt with
+    // dead controllers → "A TextEditingController was used after being
+    // disposed" → the red screen the owner hit after creating a user.
+    final result = await showDialog<({String name, String pin})>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface0,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.rLg),
-        title: const Text('Ajouter un Utilisateur'),
-        content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: nameController,
-                  decoration: InputDecoration(
-                    labelText: 'Nom de l\'utilisateur',
-                    prefixIcon: const Icon(Icons.person_outline),
-                    filled: true,
-                    fillColor: AppColors.surface1,
-                    border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                    enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                    focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-                  ),
-                  validator: (v) {
-                    if (v == null || v.trim().isEmpty) return 'Nom requis';
-                    return InputRules.uniqueName(v, existingNames);
-                  },
-                ),
-                SizedBox(height: AppSpacing.space4),
-                TextFormField(
-                  controller: pinController,
-                  decoration: InputDecoration(
-                    labelText: 'PIN (4 chiffres)',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    filled: true,
-                    fillColor: AppColors.surface1,
-                    border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                    enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                    focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-                  ),
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: (v) => v == null || v.length != 4 ? '4 chiffres requis' : null,
-                ),
-                SizedBox(height: AppSpacing.space4),
-                TextFormField(
-                  controller: confirmPinController,
-                  decoration: InputDecoration(
-                    labelText: 'Confirmer PIN',
-                    prefixIcon: const Icon(Icons.check_circle_outline),
-                    filled: true,
-                    fillColor: AppColors.surface1,
-                    border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                    enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                    focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-                  ),
-                  keyboardType: TextInputType.number,
-                  obscureText: true,
-                  maxLength: 4,
-                  inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                  validator: (v) => v != pinController.text ? 'Les PIN ne correspondent pas' : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(context, true);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentYellow,
-              foregroundColor: AppColors.payNowText,
-            ),
-            child: const Text('Créer l\'utilisateur'),
-          ),
-        ],
-      ),
+      builder: (context) => _AddUserDialog(existingNames: existingNames),
     );
 
-    if (result == true) {
-      final (hash, salt) = AppUser.hashPin(pinController.text);
+    if (result != null) {
+      final (hash, salt) = AppUser.hashPin(result.pin);
       _userBox.put(AppUser(
-        name: nameController.text.trim(),
+        name: result.name,
         pin: hash,
         pinSalt: salt,
         isAdmin: false,
@@ -563,14 +483,10 @@ class _UserManagementSectionState extends ConsumerState<UserManagementSection> {
       _loadUsers();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Utilisateur ${nameController.text} créé avec succès')),
+          SnackBar(content: Text('Utilisateur ${result.name} créé avec succès')),
         );
       }
     }
-    // P44: the dialog is closed and its text no longer needed — free it.
-    nameController.dispose();
-    pinController.dispose();
-    confirmPinController.dispose();
   }
 
   Future<void> _editUserPin(AppUser user) async {
@@ -586,85 +502,15 @@ class _UserManagementSectionState extends ConsumerState<UserManagementSection> {
 
     if (!mounted) return;
 
-    final pinController = TextEditingController();
-    final confirmPinController = TextEditingController();
-    final formKey = GlobalKey<FormState>();
-
-    final result = await showDialog<bool>(
+    // P64: dialog-owned controllers (see _AddUserDialog) — freed by the
+    // dialog itself, after its closing animation, never before.
+    final newPin = await showDialog<String>(
       context: context,
-      builder: (context) => AlertDialog(
-        backgroundColor: AppColors.surface0,
-        shape: RoundedRectangleBorder(borderRadius: AppRadius.rLg),
-        title: Row(
-          children: [
-            const Icon(Icons.password, color: AppColors.primary),
-            SizedBox(width: AppSpacing.space3),
-            Expanded(child: Text('Changer le PIN de ${user.name}')),
-          ],
-        ),
-        content: Form(
-          key: formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextFormField(
-                controller: pinController,
-                decoration: InputDecoration(
-                  labelText: 'Nouveau PIN (4 chiffres)',
-                  prefixIcon: const Icon(Icons.lock_open),
-                  filled: true,
-                  fillColor: AppColors.surface1,
-                  border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                  enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                  focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-                ),
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (v) => v == null || v.length != 4 ? '4 chiffres requis' : null,
-              ),
-              SizedBox(height: AppSpacing.space4),
-              TextFormField(
-                controller: confirmPinController,
-                decoration: InputDecoration(
-                  labelText: 'Confirmer le nouveau PIN',
-                  prefixIcon: const Icon(Icons.verified_user_outlined),
-                  filled: true,
-                  fillColor: AppColors.surface1,
-                  border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                  enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
-                  focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
-                ),
-                keyboardType: TextInputType.number,
-                obscureText: true,
-                maxLength: 4,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                validator: (v) => v != pinController.text ? 'Les PIN ne correspondent pas' : null,
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
-          ElevatedButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.pop(context, true);
-              }
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.accentYellow,
-              foregroundColor: AppColors.payNowText,
-            ),
-            child: const Text('Enregistrer le nouveau PIN'),
-          ),
-        ],
-      ),
+      builder: (context) => _ChangePinDialog(userName: user.name),
     );
 
-    if (result == true) {
-      final (hash, salt) = AppUser.hashPin(pinController.text);
+    if (newPin != null) {
+      final (hash, salt) = AppUser.hashPin(newPin);
       user.pin = hash;
       user.pinSalt = salt;
       _userBox.put(user);
@@ -675,9 +521,6 @@ class _UserManagementSectionState extends ConsumerState<UserManagementSection> {
         );
       }
     }
-    // P44: the dialog is closed and its text no longer needed — free it.
-    pinController.dispose();
-    confirmPinController.dispose();
   }
 
   Future<void> _deleteUser(AppUser user) async {
@@ -893,6 +736,218 @@ class _UserManagementSectionState extends ConsumerState<UserManagementSection> {
 }
 
 
+
+/// P64: "Ajouter un Utilisateur" as a real widget that OWNS its text
+/// controllers. They are freed in this State's dispose() — after the
+/// dialog has fully left the screen. (The old closure-style dialog
+/// disposed them right after `await showDialog`, mid closing-animation:
+/// its fields rebuilt with dead controllers → red screen on create.)
+class _AddUserDialog extends StatefulWidget {
+  final List<String> existingNames;
+  const _AddUserDialog({required this.existingNames});
+
+  @override
+  State<_AddUserDialog> createState() => _AddUserDialogState();
+}
+
+class _AddUserDialogState extends State<_AddUserDialog> {
+  final _nameController = TextEditingController();
+  final _pinController = TextEditingController();
+  final _confirmPinController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _pinController.dispose();
+    _confirmPinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface0,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.rLg),
+      title: const Text('Ajouter un Utilisateur'),
+      content: Form(
+        key: _formKey,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                controller: _nameController,
+                decoration: InputDecoration(
+                  labelText: 'Nom de l\'utilisateur',
+                  prefixIcon: const Icon(Icons.person_outline),
+                  filled: true,
+                  fillColor: AppColors.surface1,
+                  border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                  enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                  focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+                ),
+                validator: (v) {
+                  if (v == null || v.trim().isEmpty) return 'Nom requis';
+                  return InputRules.uniqueName(v, widget.existingNames);
+                },
+              ),
+              SizedBox(height: AppSpacing.space4),
+              TextFormField(
+                controller: _pinController,
+                decoration: InputDecoration(
+                  labelText: 'PIN (4 chiffres)',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  filled: true,
+                  fillColor: AppColors.surface1,
+                  border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                  enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                  focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+                ),
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (v) => v == null || v.length != 4 ? '4 chiffres requis' : null,
+              ),
+              SizedBox(height: AppSpacing.space4),
+              TextFormField(
+                controller: _confirmPinController,
+                decoration: InputDecoration(
+                  labelText: 'Confirmer PIN',
+                  prefixIcon: const Icon(Icons.check_circle_outline),
+                  filled: true,
+                  fillColor: AppColors.surface1,
+                  border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                  enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                  focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+                ),
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                maxLength: 4,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                validator: (v) => v != _pinController.text ? 'Les PIN ne correspondent pas' : null,
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        ElevatedButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context,
+                  (name: _nameController.text.trim(), pin: _pinController.text));
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.accentYellow,
+            foregroundColor: AppColors.payNowText,
+          ),
+          child: const Text('Créer l\'utilisateur'),
+        ),
+      ],
+    );
+  }
+}
+
+/// P64: "Changer le PIN" — same rule as _AddUserDialog: the dialog owns
+/// its controllers and frees them in its own dispose(), never before.
+/// Returns the new PIN (null = cancelled).
+class _ChangePinDialog extends StatefulWidget {
+  final String userName;
+  const _ChangePinDialog({required this.userName});
+
+  @override
+  State<_ChangePinDialog> createState() => _ChangePinDialogState();
+}
+
+class _ChangePinDialogState extends State<_ChangePinDialog> {
+  final _pinController = TextEditingController();
+  final _confirmPinController = TextEditingController();
+  final _formKey = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _pinController.dispose();
+    _confirmPinController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      backgroundColor: AppColors.surface0,
+      shape: RoundedRectangleBorder(borderRadius: AppRadius.rLg),
+      title: Row(
+        children: [
+          const Icon(Icons.password, color: AppColors.primary),
+          SizedBox(width: AppSpacing.space3),
+          Expanded(child: Text('Changer le PIN de ${widget.userName}')),
+        ],
+      ),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextFormField(
+              controller: _pinController,
+              decoration: InputDecoration(
+                labelText: 'Nouveau PIN (4 chiffres)',
+                prefixIcon: const Icon(Icons.lock_open),
+                filled: true,
+                fillColor: AppColors.surface1,
+                border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+              ),
+              keyboardType: TextInputType.number,
+              obscureText: true,
+              maxLength: 4,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: (v) => v == null || v.length != 4 ? '4 chiffres requis' : null,
+            ),
+            SizedBox(height: AppSpacing.space4),
+            TextFormField(
+              controller: _confirmPinController,
+              decoration: InputDecoration(
+                labelText: 'Confirmer le nouveau PIN',
+                prefixIcon: const Icon(Icons.verified_user_outlined),
+                filled: true,
+                fillColor: AppColors.surface1,
+                border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                enabledBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
+                focusedBorder: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.primary, width: 2)),
+              ),
+              keyboardType: TextInputType.number,
+              obscureText: true,
+              maxLength: 4,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              validator: (v) => v != _pinController.text ? 'Les PIN ne correspondent pas' : null,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(context), child: const Text('Annuler')),
+        ElevatedButton(
+          onPressed: () {
+            if (_formKey.currentState!.validate()) {
+              Navigator.pop(context, _pinController.text);
+            }
+          },
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.accentYellow,
+            foregroundColor: AppColors.payNowText,
+          ),
+          child: const Text('Enregistrer le nouveau PIN'),
+        ),
+      ],
+    );
+  }
+}
 
 class StoreSettingsSection extends ConsumerWidget {
   const StoreSettingsSection({super.key});
