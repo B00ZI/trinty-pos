@@ -21,6 +21,12 @@ import 'settings_shell.dart';
 /// The boundary is stored in the existing dayStart fields — no schema
 /// change. The owner's two answers live in SharedPreferences (UI
 /// memory only); the dead dayEnd fields are never touched again.
+///
+/// P66: the two hours are asked as plain whole-hour dropdown lists
+/// (07:00, 08:00 … 23:00) instead of the Material clock picker — the
+/// owner found the clock "complicated" and these two numbers only feed
+/// the reset calculation, so half-hours bought nothing. A stored
+/// minute from the old picker is simply rounded down to the hour.
 class BusinessDaySettingsWidget extends StatefulWidget {
   final ObjectBox objectbox;
 
@@ -40,8 +46,9 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
 
   late StoreConfig _config;
   bool _basedOnHours = false;
-  TimeOfDay _openTime = const TimeOfDay(hour: 8, minute: 0);
-  TimeOfDay _closeTime = const TimeOfDay(hour: 20, minute: 0);
+  // P66: whole hours only (a dropdown list), no clock widget.
+  int _openHour = 8;
+  int _closeHour = 20;
 
   @override
   void initState() {
@@ -62,54 +69,37 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
     } else {
       _basedOnHours = mode == 'hours';
     }
-    _openTime = TimeOfDay(
-      hour: prefs.getInt(_openHKey) ??
-          (_basedOnHours ? _config.dayStartHour : 8),
-      minute: prefs.getInt(_openMKey) ??
-          (_basedOnHours ? _config.dayStartMinute : 0),
-    );
-    _closeTime = TimeOfDay(
-      hour: prefs.getInt(_closeHKey) ?? 20,
-      minute: prefs.getInt(_closeMKey) ?? 0,
-    );
+    // P66: minutes are dropped on purpose — a value saved by the old
+    // clock picker (e.g. 09:30) is rounded down to 09:00.
+    _openHour = prefs.getInt(_openHKey) ??
+        (_basedOnHours ? _config.dayStartHour : 8);
+    _closeHour = prefs.getInt(_closeHKey) ?? 20;
+    if (_openHour < 0 || _openHour > 23) _openHour = 8;
+    if (_closeHour < 0 || _closeHour > 23) _closeHour = 20;
     if (mounted) setState(() {});
   }
 
   /// The reset we would store for the current answers (middle of the
   /// closed hours).
   (int, int) get _reset => BusinessDayHelper.resetFromHours(
-        openHour: _openTime.hour,
-        openMinute: _openTime.minute,
-        closeHour: _closeTime.hour,
-        closeMinute: _closeTime.minute,
+        openHour: _openHour,
+        openMinute: 0,
+        closeHour: _closeHour,
+        closeMinute: 0,
       );
 
   String _format(int h, int m) =>
       '${h.toString().padLeft(2, '0')}h${m.toString().padLeft(2, '0')}';
 
-  Future<void> _selectTime({required bool isOpen}) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: isOpen ? _openTime : _closeTime,
-    );
-    if (picked != null) {
-      setState(() {
-        if (isOpen) {
-          _openTime = picked;
-        } else {
-          _closeTime = picked;
-        }
-      });
-    }
-  }
+  String _hourLabel(int hour) => '${hour.toString().padLeft(2, '0')}:00';
 
   Future<void> _saveConfig() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_modeKey, _basedOnHours ? 'hours' : 'standard');
-    await prefs.setInt(_openHKey, _openTime.hour);
-    await prefs.setInt(_openMKey, _openTime.minute);
-    await prefs.setInt(_closeHKey, _closeTime.hour);
-    await prefs.setInt(_closeMKey, _closeTime.minute);
+    await prefs.setInt(_openHKey, _openHour);
+    await prefs.setInt(_openMKey, 0);
+    await prefs.setInt(_closeHKey, _closeHour);
+    await prefs.setInt(_closeMKey, 0);
 
     if (_basedOnHours) {
       final reset = _reset;
@@ -165,19 +155,19 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
               ),
               if (_basedOnHours) ...[
                 const Divider(),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Heure d\'ouverture'),
-                  subtitle: Text(_openTime.format(context)),
-                  trailing: const Icon(Icons.schedule),
-                  onTap: () => _selectTime(isOpen: true),
+                // P66: two plain hour dropdowns (no clock widget).
+                _HourField(
+                  label: 'Heure d\'ouverture',
+                  value: _openHour,
+                  hourLabel: _hourLabel,
+                  onChanged: (h) => setState(() => _openHour = h),
                 ),
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text('Heure de fermeture'),
-                  subtitle: Text(_closeTime.format(context)),
-                  trailing: const Icon(Icons.schedule),
-                  onTap: () => _selectTime(isOpen: false),
+                SizedBox(height: isMobile ? 12 : 16),
+                _HourField(
+                  label: 'Heure de fermeture',
+                  value: _closeHour,
+                  hourLabel: _hourLabel,
+                  onChanged: (h) => setState(() => _closeHour = h),
                 ),
                 const SizedBox(height: 8),
                 Container(
@@ -226,6 +216,89 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// P66 — one whole-hour dropdown (00:00 … 23:00): the "clear list of
+/// times" the owner asked for, replacing the Material clock picker.
+class _HourField extends StatelessWidget {
+  final String label;
+  final int value;
+  final String Function(int) hourLabel;
+  final ValueChanged<int> onChanged;
+
+  const _HourField({
+    required this.label,
+    required this.value,
+    required this.hourLabel,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return DropdownButtonFormField<int>(
+      initialValue: value,
+      // P66b: teal everywhere — the chosen hour is the value, so it
+      // wears the app's main colour like every other active element.
+      style: const TextStyle(
+        color: AppColors.primary,
+        fontSize: 16,
+        fontWeight: FontWeight.w600,
+      ),
+      icon: const Icon(Icons.keyboard_arrow_down_rounded,
+          color: AppColors.primary),
+      dropdownColor: AppColors.surface0,
+      borderRadius: AppRadius.rLg,
+      menuMaxHeight: 320,
+      decoration: InputDecoration(
+        labelText: label,
+        labelStyle: const TextStyle(color: AppColors.ink2, fontSize: 14),
+        prefixIcon: const Icon(Icons.schedule, color: AppColors.primary),
+        filled: true,
+        fillColor: AppColors.surface1,
+        border: OutlineInputBorder(
+          borderRadius: AppRadius.rLg,
+          borderSide: const BorderSide(color: AppColors.surface3),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: AppRadius.rLg,
+          borderSide: const BorderSide(color: AppColors.surface3),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AppRadius.rLg,
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.5),
+        ),
+      ),
+      items: [
+        for (var h = 0; h <= 23; h++)
+          DropdownMenuItem(
+            value: h,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  hourLabel(h),
+                  style: TextStyle(
+                    // The current choice stands out in teal; the rest
+                    // stay plain so the list reads like a menu.
+                    color: h == value ? AppColors.primary : AppColors.ink1,
+                    fontWeight:
+                        h == value ? FontWeight.w700 : FontWeight.w400,
+                  ),
+                ),
+                if (h == value) ...[
+                  const SizedBox(width: 8),
+                  const Icon(Icons.check_circle, size: 18,
+                      color: AppColors.primary),
+                ],
+              ],
+            ),
+          ),
+      ],
+      onChanged: (h) {
+        if (h != null) onChanged(h);
+      },
     );
   }
 }
