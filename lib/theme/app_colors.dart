@@ -10,8 +10,9 @@ class AppColors {
   static const primaryContainer = Color(0xFFD8EDE9);
 
   // Accent / CTA Colors
-  static const accentYellow = Color(0xFFF4B740);
-  static const accentYellowLight = Color(0xFFFDECC8);
+  // P65: the yellow CTA era is over — teal is THE app color. Amber
+  // (`warning` below) is reserved for real warnings only. Purple stays a
+  // decorative accent (games, metric cards).
   static const accentPurple = Color(0xFF7C4DFF);
   static const accentPurpleLight = Color(0xFFEDE7FE);
 
@@ -51,8 +52,6 @@ class AppColors {
 
   // Table & Payment Row Accents
   static const avatarTeal = Color(0xFF0F766E);
-  static const payNowBg = Color(0xFFF4B740);
-  static const payNowText = Color(0xFF111827);
 
   // Cart Panel (Dark Teal)
   static const cartBg = Color(0xFF155E52);

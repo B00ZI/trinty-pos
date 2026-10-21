@@ -7,6 +7,7 @@ import '../theme/app_colors.dart';
 import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import 'admin_pin_dialog.dart';
+import 'settings_shell.dart';
 
 /// Settings → "Maintenance": automatic retention of old history plus a
 /// manual cleanup with flexible scopes (PROBLEMS.md P04).
@@ -125,13 +126,9 @@ class _MaintenanceSectionState extends ConsumerState<MaintenanceSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Maintenance',
-              style: Theme.of(context).textTheme.headlineSmall),
-          const SizedBox(height: AppSpacing.space2),
-          const Text(
-            "Gardez l'application rapide en limitant la quantité d'historique conservée. "
-            'Les produits, utilisateurs et paramètres ne sont jamais touchés.',
-            style: TextStyle(color: AppColors.ink3),
+          const SettingsSectionHeader(
+            title: 'Maintenance',
+            subtitle: 'Gardez l\'application rapide en limitant l\'historique conservé',
           ),
           const SizedBox(height: AppSpacing.space6),
           _buildAutoCleanCard(),
@@ -156,7 +153,7 @@ class _MaintenanceSectionState extends ConsumerState<MaintenanceSection> {
           children: [
             const Row(
               children: [
-                Icon(Icons.auto_delete_outlined, color: AppColors.accentYellow),
+                Icon(Icons.auto_delete_outlined, color: AppColors.primary),
                 SizedBox(width: AppSpacing.space2),
                 Expanded(
                   child: Text('Nettoyage automatique',
@@ -338,7 +335,7 @@ class _CleanScopeDialogState extends State<_CleanScopeDialog> {
                   ? Icons.radio_button_checked
                   : Icons.radio_button_off,
               size: 20,
-              color: selected ? AppColors.accentYellow : AppColors.ink3,
+              color: selected ? AppColors.primary : AppColors.ink3,
             ),
             const SizedBox(width: 10),
             Expanded(

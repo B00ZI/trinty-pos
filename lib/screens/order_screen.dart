@@ -838,8 +838,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                   ? null
                   : () => _handleCartAction('save-print'),
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.accentYellow,
-                foregroundColor: AppColors.payNowText,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.surface0,
                 elevation: 0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(AppRadius.lg),

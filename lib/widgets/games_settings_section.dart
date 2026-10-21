@@ -8,6 +8,7 @@ import '../objectbox.dart';
 import '../providers/navigation_provider.dart';
 import '../service/money_parser.dart';
 import '../theme/app_colors.dart';
+import 'settings_shell.dart';
 import 'package:objectbox/objectbox.dart';
 
 class GamesSettingsSection extends ConsumerStatefulWidget {
@@ -98,7 +99,7 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tarif Horaire Global', style: Theme.of(context).textTheme.titleMedium),
+            Text('Tarif horaire', style: Theme.of(context).textTheme.titleMedium),
             SizedBox(height: isMobile ? 10 : 16),
             Row(
               children: [
@@ -125,8 +126,8 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
                     }
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.payNowText,
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.surface0,
                   ),
                   child: const Text('Enregistrer'),
                 ),
@@ -153,8 +154,13 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          const SettingsSectionHeader(
+            title: 'Jeux',
+            subtitle: 'Postes de jeu et tarif horaire',
+          ),
+          SizedBox(height: isMobile ? 12 : 16),
           Card(
-            margin: EdgeInsets.only(bottom: pad),
+            margin: EdgeInsets.zero,
             child: SwitchListTile(
               secondary: Icon(
                 Icons.sports_esports,
@@ -201,7 +207,8 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
               ),
             ),
           ] else ...[
-            _buildHeader('Gestion des Postes', _addPost),
+            SizedBox(height: isMobile ? 12 : 16),
+            _buildHeader('Postes de jeu', _addPost),
             SizedBox(height: isMobile ? 10 : 16),
             _buildPostList(),
             SizedBox(height: isMobile ? 24 : 40),
@@ -216,15 +223,11 @@ class _GamesSettingsSectionState extends ConsumerState<GamesSettingsSection> {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(title, style: Theme.of(context).textTheme.headlineSmall),
+        Text(title, style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700)),
         ElevatedButton.icon(
           onPressed: onAdd,
           icon: const Icon(Icons.add),
           label: const Text('Ajouter'),
-          style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accentYellow,
-            foregroundColor: AppColors.payNowText,
-          ),
         ),
       ],
     );
@@ -290,8 +293,8 @@ class _LabelInputDialogState extends State<_LabelInputDialog> {
         ElevatedButton(
           onPressed: () => Navigator.pop(context, _controller.text),
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accentYellow,
-            foregroundColor: AppColors.payNowText,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface0,
           ),
           child: const Text('Ajouter'),
         ),

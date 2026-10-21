@@ -67,15 +67,17 @@ class _DailyFundsDialogState extends State<DailyFundsDialog> {
                 margin: const EdgeInsets.only(bottom: 16),
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: AppColors.accentYellowLight,
+                  color: AppColors.primaryLight,
                   borderRadius: BorderRadius.circular(8),
-                  border: Border.all(color: AppColors.accentYellow, width: 1),
+                  border: Border.all(
+                      color: AppColors.primary.withValues(alpha: 0.4),
+                      width: 1),
                 ),
                 child: Text(
                   'Fond de caisse déjà défini pour aujourd\'hui',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: AppColors.payNowText,
+                  style: const TextStyle(
+                    color: AppColors.ink1,
                     fontWeight: FontWeight.w500,
                   ),
                 ),
@@ -108,8 +110,8 @@ class _DailyFundsDialogState extends State<DailyFundsDialog> {
         ElevatedButton(
           onPressed: _handleSave,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accentYellow,
-            foregroundColor: AppColors.payNowText,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface0,
           ),
           child: const Text('Enregistrer'),
         ),

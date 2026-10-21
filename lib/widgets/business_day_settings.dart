@@ -4,6 +4,8 @@ import '../models/store_config.dart';
 import '../objectbox.dart';
 import '../service/business_day_helper.dart';
 import '../theme/app_colors.dart';
+import '../theme/app_radius.dart';
+import 'settings_shell.dart';
 
 /// Business-day settings (P19/P27).
 ///
@@ -136,28 +138,19 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(pad),
-      child: Card(
-        child: Padding(
-          padding: EdgeInsets.all(pad),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Paramètres de la Journée',
-                style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                      fontSize: isMobile ? 18 : null,
-                    ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Dites-nous quand vous travaillez — nous calculons '
-                'le meilleur moment de réinitialisation.',
-                style: Theme.of(context)
-                    .textTheme
-                    .bodyMedium
-                    ?.copyWith(color: AppColors.ink3),
-              ),
-              SizedBox(height: isMobile ? 16 : 24),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const SettingsSectionHeader(
+            title: 'Horaires',
+            subtitle: 'Quand ouvrez-vous et fermez-vous ?',
+          ),
+          const SizedBox(height: 16),
+          SettingsCard(
+            padding: EdgeInsets.all(isMobile ? 12 : 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
               _ModeTile(
                 selected: !_basedOnHours,
                 title: 'Jour standard',
@@ -167,24 +160,23 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
               _ModeTile(
                 selected: _basedOnHours,
                 title: 'Basé sur mes horaires',
-                subtitle:
-                    'La journée se réinitialise pendant vos heures de fermeture',
+                subtitle: 'Le jour se réinitialise quand vous êtes fermé',
                 onTap: () => setState(() => _basedOnHours = true),
               ),
               if (_basedOnHours) ...[
                 const Divider(),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Heure d\'ouverture (généralement)'),
+                  title: const Text('Heure d\'ouverture'),
                   subtitle: Text(_openTime.format(context)),
-                  trailing: const Icon(Icons.access_time),
+                  trailing: const Icon(Icons.schedule),
                   onTap: () => _selectTime(isOpen: true),
                 ),
                 ListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Heure de fermeture (généralement)'),
+                  title: const Text('Heure de fermeture'),
                   subtitle: Text(_closeTime.format(context)),
-                  trailing: const Icon(Icons.access_time),
+                  trailing: const Icon(Icons.schedule),
                   onTap: () => _selectTime(isOpen: false),
                 ),
                 const SizedBox(height: 8),
@@ -192,14 +184,16 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
                   width: double.infinity,
                   padding: EdgeInsets.all(isMobile ? 12 : 16),
                   decoration: BoxDecoration(
-                    color: AppColors.accentYellow.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(12),
+                    color: AppColors.primaryLight,
+                    borderRadius: AppRadius.rLg,
+                    border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.3)),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        '→ Votre journée se réinitialise à '
+                        'Votre journée démarre à '
                         '${_format(reset.$1, reset.$2)}',
                         style: const TextStyle(
                           fontWeight: FontWeight.bold,
@@ -207,47 +201,30 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
                         ),
                       ),
                       const SizedBox(height: 4),
-                      Text(
-                        'Vous êtes généralement fermé à cette heure — les '
-                        'ventes de la journée restent toujours ensemble, '
-                        'même si vous ouvrez plus tôt ou plus tard que '
-                        'd\'habitude.',
-                        style: Theme.of(context)
-                            .textTheme
-                            .bodySmall
-                            ?.copyWith(color: AppColors.ink3),
+                      const Text(
+                        'Vos ventes de la journée restent toujours ensemble.',
+                        style: TextStyle(color: AppColors.ink3, fontSize: 13),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 8),
-                Text(
-                  'À régler une seule fois : si vos horaires changent plus '
-                  'tard, l\'ancien découpage des jours passés change aussi.',
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: AppColors.ink3, fontStyle: FontStyle.italic),
+                const Text(
+                  'À régler une seule fois.',
+                  style: TextStyle(color: AppColors.ink3, fontStyle: FontStyle.italic),
                 ),
               ],
               SizedBox(height: isMobile ? 20 : 32),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: _saveConfig,
-                  icon: const Icon(Icons.save),
-                  label: const Text('Enregistrer les Horaires'),
-                  style: ElevatedButton.styleFrom(
-                    padding: EdgeInsets.symmetric(
-                        vertical: isMobile ? 12 : 16),
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.payNowText,
-                  ),
-                ),
+              PrimaryActionButton(
+                onPressed: _saveConfig,
+                icon: Icons.save,
+                label: 'Enregistrer les horaires',
+                expanded: true,
               ),
-            ],
+              ],
+            ),
           ),
-        ),
+        ],
       ),
     );
   }
@@ -273,7 +250,7 @@ class _ModeTile extends StatelessWidget {
       contentPadding: EdgeInsets.zero,
       leading: Icon(
         selected ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-        color: selected ? AppColors.accentYellow : AppColors.ink3,
+        color: selected ? AppColors.primary : AppColors.ink3,
       ),
       title: Text(title),
       subtitle: Text(

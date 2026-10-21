@@ -14,6 +14,7 @@ import '../widgets/business_day_settings.dart';
 import '../widgets/games_settings_section.dart';
 import '../widgets/maintenance_section.dart';
 import '../widgets/admin_pin_dialog.dart';
+import '../widgets/settings_shell.dart';
 import '../objectbox.g.dart';
 import 'package:objectbox/objectbox.dart';
 import '../providers/dashboard_provider.dart';
@@ -40,12 +41,15 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 600;
 
+    // P65: 6 tabs, ordered by importance. Sécurité is merged into
+    // Utilisateurs (same topic: who can do what) — changing an auth mode
+    // now asks the admin PIN right there instead of hiding behind a tab.
+    // Only Maintenance still asks the PIN to open (destructive actions).
     final sections = [
-      const PrinterSettingsSection(),
-      const UserManagementSection(),
+      const UsersSecuritySection(),
       const StoreSettingsSection(),
+      const PrinterSettingsSection(),
       BusinessDaySettingsWidget(objectbox: ref.read(objectBoxProvider)),
-      const AuthModeSection(),
       GamesSettingsSection(
         objectbox: ref.read(objectBoxProvider),
         onSettingsChanged: widget.onSettingsChanged,
@@ -74,13 +78,12 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                       child: ListView(
                         scrollDirection: Axis.horizontal,
                         children: [
-                          _buildMobileTab(0, Icons.print_outlined, 'Imprimante'),
-                          _buildMobileTab(1, Icons.people_outline, 'Utilisateurs'),
-                          _buildMobileTab(2, Icons.store_outlined, 'Boutique'),
+                          _buildMobileTab(0, Icons.people_outline, 'Utilisateurs'),
+                          _buildMobileTab(1, Icons.store_outlined, 'Boutique'),
+                          _buildMobileTab(2, Icons.print_outlined, 'Imprimante'),
                           _buildMobileTab(3, Icons.schedule_outlined, 'Horaires'),
-                          _buildMobileTab(4, Icons.security_outlined, 'Sécurité'),
-                          _buildMobileTab(5, Icons.sports_esports_outlined, 'Jeux'),
-                          _buildMobileTab(6, Icons.cleaning_services_outlined, 'Maintenance'),
+                          _buildMobileTab(4, Icons.sports_esports_outlined, 'Jeux'),
+                          _buildMobileTab(5, Icons.cleaning_services_outlined, 'Maintenance'),
                         ],
                       ),
                     ),
@@ -122,13 +125,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                             child: NavigationRail(
                               selectedIndex: _currentIndex,
                               backgroundColor: AppColors.surface1,
-                              indicatorColor: AppColors.accentYellow.withOpacity(0.12),
-                              selectedIconTheme: IconThemeData(color: AppColors.accentYellow),
-                              unselectedIconTheme: IconThemeData(color: AppColors.ink4),
-                              selectedLabelTextStyle: const TextStyle(color: AppColors.accentYellow, fontWeight: FontWeight.w600),
+                              // P65: teal, the app's main color (was yellow).
+                              indicatorColor: AppColors.primary.withOpacity(0.12),
+                              selectedIconTheme: const IconThemeData(color: AppColors.primary),
+                              unselectedIconTheme: const IconThemeData(color: AppColors.ink4),
+                              selectedLabelTextStyle: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
                               unselectedLabelTextStyle: const TextStyle(color: AppColors.ink4),
                               onDestinationSelected: (int index) async {
-                                if (index == 4 || index == 6) {
+                                if (index == 5) {
                                   final isAdmin = await AdminPinDialog.verify(context, ref.read(objectBoxProvider));
                                   if (!isAdmin) return;
                                 }
@@ -138,11 +142,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                               },
                               labelType: NavigationRailLabelType.all,
                               destinations: const <NavigationRailDestination>[
-                                NavigationRailDestination(
-                                  icon: Icon(Icons.print_outlined),
-                                  selectedIcon: Icon(Icons.print),
-                                  label: Text('Imprimante'),
-                                ),
                                 NavigationRailDestination(
                                   icon: Icon(Icons.people_outline),
                                   selectedIcon: Icon(Icons.people),
@@ -154,14 +153,14 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
                                   label: Text('Boutique'),
                                 ),
                                 NavigationRailDestination(
+                                  icon: Icon(Icons.print_outlined),
+                                  selectedIcon: Icon(Icons.print),
+                                  label: Text('Imprimante'),
+                                ),
+                                NavigationRailDestination(
                                   icon: Icon(Icons.schedule_outlined),
                                   selectedIcon: Icon(Icons.schedule),
                                   label: Text('Horaires'),
-                                ),
-                                NavigationRailDestination(
-                                  icon: Icon(Icons.security_outlined),
-                                  selectedIcon: Icon(Icons.security),
-                                  label: Text('Sécurité'),
                                 ),
                                 NavigationRailDestination(
                                   icon: Icon(Icons.sports_esports_outlined),
@@ -197,7 +196,7 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     final isSelected = _currentIndex == index;
     return GestureDetector(
       onTap: () async {
-        if (index == 4 || index == 6) {
+        if (index == 5) {
           final isAdmin = await AdminPinDialog.verify(context, ref.read(objectBoxProvider));
           if (!isAdmin) return;
         }
@@ -207,28 +206,49 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
         decoration: BoxDecoration(
-          color: isSelected ? AppColors.accentYellow.withOpacity(0.12) : Colors.transparent,
+          color: isSelected ? AppColors.primary.withOpacity(0.12) : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: isSelected ? AppColors.accentYellow : AppColors.surface3,
+            color: isSelected ? AppColors.primary : AppColors.surface3,
             width: 1,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: isSelected ? AppColors.accentYellow : AppColors.ink4),
+            Icon(icon, size: 18, color: isSelected ? AppColors.primary : AppColors.ink4),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.w600 : FontWeight.w400,
-                color: isSelected ? AppColors.accentYellow : AppColors.ink4,
+                color: isSelected ? AppColors.primary : AppColors.ink4,
               ),
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// P65 — the merged "Utilisateurs & Sécurité" tab: the user list first,
+/// then the security (auth mode) block, one scroll for the whole tab.
+class UsersSecuritySection extends ConsumerWidget {
+  const UsersSecuritySection({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    return SingleChildScrollView(
+      padding: settingsPadding(context),
+      child: const Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          UserManagementSection(),
+          SizedBox(height: AppSpacing.space8),
+          AuthModeSection(),
+        ],
       ),
     );
   }
@@ -331,13 +351,16 @@ class _PrinterSettingsSectionState extends ConsumerState<PrinterSettingsSection>
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.space6),
+      padding: settingsPadding(context),
       child: Form(
         key: _formKey,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Paramètres de l\'Imprimante', style: Theme.of(context).textTheme.headlineSmall),
+            const SettingsSectionHeader(
+              title: 'Imprimante',
+              subtitle: 'Connexion à l\'imprimante ticket (réseau)',
+            ),
             SizedBox(height: AppSpacing.space6),
             TextFormField(
               controller: _ipAddressController,
@@ -406,8 +429,8 @@ class _PrinterSettingsSectionState extends ConsumerState<PrinterSettingsSection>
                   child: ElevatedButton(
                     onPressed: _saveConfig,
                     style: ElevatedButton.styleFrom(
-                      backgroundColor: AppColors.accentYellow,
-                      foregroundColor: AppColors.payNowText,
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.surface0,
                     ),
                     child: const Text('Enregistrer'),
                   ),
@@ -573,163 +596,129 @@ class _UserManagementSectionState extends ConsumerState<UserManagementSection> {
 
   @override
   Widget build(BuildContext context) {
-    final screenWidth = MediaQuery.of(context).size.width;
-    final isMobile = screenWidth < 600;
+    // P65: this section now lives inside the merged "Utilisateurs &
+    // Sécurité" scroll view — no Expanded, no nested ListView; a plain
+    // column of cards (a shop has a handful of users, not thousands).
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SettingsSectionHeader(
+          title: 'Utilisateurs',
+          subtitle: 'Qui peut utiliser la caisse — seuls les admins modifient les accès',
+          trailing: PrimaryActionButton(
+            onPressed: _addUser,
+            icon: Icons.person_add_alt_1,
+            label: 'Ajouter',
+          ),
+        ),
+        const SizedBox(height: AppSpacing.space4),
+        if (_users.isEmpty)
+          const SettingsCard(
+            child: Text(
+              'Aucun utilisateur configuré',
+              style: TextStyle(color: AppColors.ink3),
+            ),
+          )
+        else
+          Column(
+            children: [
+              for (final user in _users) _buildUserCard(user),
+            ],
+          ),
+      ],
+    );
+  }
 
-    return Padding(
-      padding: EdgeInsets.all(isMobile ? AppSpacing.space3 : AppSpacing.space6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (isMobile) ...[
-            Text('Gestion des Utilisateurs', style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontSize: 18)),
-            const SizedBox(height: 4),
+  Widget _buildUserCard(AppUser user) {
+    return Card(
+      color: AppColors.surface0,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.rLg,
+        side: const BorderSide(color: AppColors.surface3),
+      ),
+      margin: const EdgeInsets.only(bottom: AppSpacing.space3),
+      child: ListTile(
+        contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.space5, vertical: AppSpacing.space2),
+        leading: Container(
+          width: 48,
+          height: 48,
+          decoration: BoxDecoration(
+            color: user.isAdmin
+                ? AppColors.primary.withOpacity(0.1)
+                : AppColors.surface2,
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            user.isAdmin ? Icons.admin_panel_settings : Icons.person,
+            color: user.isAdmin ? AppColors.primary : AppColors.ink2,
+          ),
+        ),
+        title: Row(
+          children: [
             Text(
-              'Seuls les administrateurs peuvent modifier les accès',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.ink3),
+              user.name,
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 8),
-            SizedBox(
-              width: double.infinity,
-              child: ElevatedButton.icon(
-                onPressed: _addUser,
-                icon: const Icon(Icons.person_add_alt_1),
-                label: const Text('Ajouter'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentYellow,
-                  foregroundColor: AppColors.payNowText,
-                ),
-              ),
-            ),
-          ] else ...[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Gestion des Utilisateurs', style: Theme.of(context).textTheme.headlineSmall),
-                    Text(
-                      'Seuls les administrateurs peuvent modifier les accès',
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(color: AppColors.ink3),
+            if (user.isAdmin) ...[
+              SizedBox(width: AppSpacing.space3),
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: AppSpacing.space2 + 2, vertical: 2),
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    colors: [
+                      AppColors.primary,
+                      AppColors.primary.withOpacity(0.8),
+                    ],
+                  ),
+                  borderRadius: AppRadius.rFull,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primary.withOpacity(0.3),
+                      blurRadius: 4,
+                      offset: const Offset(0, 2),
                     ),
                   ],
                 ),
-                ElevatedButton.icon(
-                  onPressed: _addUser,
-                  icon: const Icon(Icons.person_add_alt_1),
-                  label: const Text('Ajouter'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.payNowText,
+                child: const Text(
+                  'ADMIN',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    color: AppColors.surface0,
+                    letterSpacing: 1,
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ],
-          SizedBox(height: isMobile ? AppSpacing.space3 : AppSpacing.space6),
-          Expanded(
-            child: _users.isEmpty
-                ? const Center(child: Text('Aucun utilisateur configuré'))
-                : ListView.builder(
-                    itemCount: _users.length,
-                    itemBuilder: (context, index) {
-                      final user = _users[index];
-                      return Card(
-                        color: AppColors.surface0,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: AppRadius.rLg,
-                          side: const BorderSide(color: AppColors.surface3),
-                        ),
-                        margin: EdgeInsets.only(bottom: AppSpacing.space3),
-                        child: ListTile(
-                          contentPadding: EdgeInsets.symmetric(horizontal: AppSpacing.space5, vertical: AppSpacing.space2),
-                          leading: Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: user.isAdmin
-                                  ? AppColors.primary.withOpacity(0.1)
-                                  : AppColors.surface2,
-                              shape: BoxShape.circle,
-                            ),
-                            child: Icon(
-                              user.isAdmin ? Icons.admin_panel_settings : Icons.person,
-                              color: user.isAdmin ? AppColors.primary : AppColors.ink2,
-                            ),
-                          ),
-                          title: Row(
-                            children: [
-                              Text(
-                                user.name,
-                                style: const TextStyle(fontWeight: FontWeight.bold),
-                              ),
-                              if (user.isAdmin) ...[
-                                SizedBox(width: AppSpacing.space3),
-                                Container(
-                                  padding: EdgeInsets.symmetric(horizontal: AppSpacing.space2 + 2, vertical: 2),
-                                  decoration: BoxDecoration(
-                                    gradient: LinearGradient(
-                                      colors: [
-                                        AppColors.primary,
-                                        AppColors.primary.withOpacity(0.8),
-                                      ],
-                                    ),
-                                    borderRadius: AppRadius.rFull,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: AppColors.primary.withOpacity(0.3),
-                                        blurRadius: 4,
-                                        offset: const Offset(0, 2),
-                                      ),
-                                    ],
-                                  ),
-                                  child: const Text(
-                                    'ADMIN',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w900,
-                                      color: AppColors.surface0,
-                                      letterSpacing: 1,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          subtitle: Text(
-                            'Créé le : ${user.createdAt.toString().split(' ')[0]}',
-                            style: const TextStyle(fontSize: 12),
-                          ),
-                          trailing: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Tooltip(
-                                message: 'Modifier le PIN',
-                                child: IconButton.filledTonal(
-                                  icon: const Icon(Icons.key_outlined, size: 20),
-                                  onPressed: () => _editUserPin(user),
-                                ),
-                              ),
-                              if (!user.isAdmin) ...[
-                                SizedBox(width: AppSpacing.space2),
-                                Tooltip(
-                                  message: 'Supprimer l\'utilisateur',
-                                  child: IconButton.filledTonal(
-                                    icon: const Icon(Icons.delete_outline, size: 20),
-                                    color: AppColors.danger,
-                                    onPressed: () => _deleteUser(user),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-          ),
-        ],
+        ),
+        subtitle: Text(
+          'Créé le : ${user.createdAt.toString().split(' ')[0]}',
+          style: const TextStyle(fontSize: 12),
+        ),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Tooltip(
+              message: 'Modifier le PIN',
+              child: IconButton.filledTonal(
+                icon: const Icon(Icons.key_outlined, size: 20),
+                onPressed: () => _editUserPin(user),
+              ),
+            ),
+            if (!user.isAdmin) ...[
+              SizedBox(width: AppSpacing.space2),
+              Tooltip(
+                message: 'Supprimer l\'utilisateur',
+                child: IconButton.filledTonal(
+                  icon: const Icon(Icons.delete_outline, size: 20),
+                  color: AppColors.danger,
+                  onPressed: () => _deleteUser(user),
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -842,8 +831,8 @@ class _AddUserDialogState extends State<_AddUserDialog> {
             }
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accentYellow,
-            foregroundColor: AppColors.payNowText,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface0,
           ),
           child: const Text('Créer l\'utilisateur'),
         ),
@@ -882,7 +871,8 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
       shape: RoundedRectangleBorder(borderRadius: AppRadius.rLg),
       title: Row(
         children: [
-          const Icon(Icons.password, color: AppColors.primary),
+          // P65: lock = the PIN/security icon, everywhere.
+          const Icon(Icons.lock_outline, color: AppColors.primary),
           SizedBox(width: AppSpacing.space3),
           Expanded(child: Text('Changer le PIN de ${widget.userName}')),
         ],
@@ -896,7 +886,7 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
               controller: _pinController,
               decoration: InputDecoration(
                 labelText: 'Nouveau PIN (4 chiffres)',
-                prefixIcon: const Icon(Icons.lock_open),
+                prefixIcon: const Icon(Icons.lock_outline),
                 filled: true,
                 fillColor: AppColors.surface1,
                 border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
@@ -914,7 +904,7 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
               controller: _confirmPinController,
               decoration: InputDecoration(
                 labelText: 'Confirmer le nouveau PIN',
-                prefixIcon: const Icon(Icons.verified_user_outlined),
+                prefixIcon: const Icon(Icons.check_circle_outline),
                 filled: true,
                 fillColor: AppColors.surface1,
                 border: OutlineInputBorder(borderRadius: AppRadius.rLg, borderSide: const BorderSide(color: AppColors.surface3)),
@@ -939,8 +929,8 @@ class _ChangePinDialogState extends State<_ChangePinDialog> {
             }
           },
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accentYellow,
-            foregroundColor: AppColors.payNowText,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface0,
           ),
           child: const Text('Enregistrer le nouveau PIN'),
         ),
@@ -960,8 +950,10 @@ class StoreSettingsSection extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Configuration de la Boutique',
-              style: Theme.of(context).textTheme.headlineSmall),
+          const SettingsSectionHeader(
+            title: 'Boutique',
+            subtitle: 'Nom, contact, image et majoration de prix',
+          ),
           SizedBox(height: AppSpacing.space6),
           Expanded(
             child: SingleChildScrollView(
@@ -1183,8 +1175,8 @@ class _SurgePriceSettingsSectionState extends ConsumerState<SurgePriceSettingsSe
                   label: const Text('Enregistrer'),
                   style: ElevatedButton.styleFrom(
                     padding: EdgeInsets.symmetric(vertical: AppSpacing.space4),
-                    backgroundColor: AppColors.accentYellow,
-                    foregroundColor: AppColors.payNowText,
+                    backgroundColor: AppColors.primary,
+                    foregroundColor: AppColors.surface0,
                     shape: RoundedRectangleBorder(borderRadius: AppRadius.rLg),
                   ),
                 ),
@@ -1233,8 +1225,8 @@ class _SurgePriceSettingsSectionState extends ConsumerState<SurgePriceSettingsSe
                     icon: const Icon(Icons.save),
                     tooltip: 'Enregistrer',
                     style: IconButton.styleFrom(
-                      backgroundColor: AppColors.accentYellow,
-                      foregroundColor: AppColors.payNowText,
+                      backgroundColor: AppColors.primary,
+                      foregroundColor: AppColors.surface0,
                     ),
                   ),
                 ],
@@ -1274,11 +1266,25 @@ class _AuthModeSectionState extends ConsumerState<AuthModeSection> {
   }
 
   Future<void> _saveAuthMode(String? mode) async {
-    if (mode == null) return;
-    
+    if (mode == null || mode == _authMode) return;
+
+    // P65: this block lives in the merged "Utilisateurs & Sécurité" tab
+    // (the old tab-level PIN gate is gone). Changing the security mode IS
+    // the sensitive action — so the admin PIN is asked right here.
+    final isAdmin =
+        await AdminPinDialog.verify(context, ref.read(objectBoxProvider));
+    if (!mounted) return;
+    if (!isAdmin) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+            content: Text('Code administrateur requis pour changer la sécurité')),
+      );
+      return;
+    }
+
     if (mode != 'off' && _userBox.isEmpty()) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Veuillez d\'abord ajouter au moins un utilisateur')),
+        const SnackBar(content: Text('Ajoutez d\'abord au moins un utilisateur')),
       );
       return;
     }
@@ -1291,71 +1297,72 @@ class _AuthModeSectionState extends ConsumerState<AuthModeSection> {
       _authMode = mode;
     });
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Mode d\'authentification mis à jour')),
+      const SnackBar(content: Text('Sécurité mise à jour')),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(AppSpacing.space6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('Sécurité et Authentification', style: Theme.of(context).textTheme.headlineSmall),
-          SizedBox(height: AppSpacing.space8),
-          Card(
-            color: AppColors.surface0,
-            shape: RoundedRectangleBorder(
-              borderRadius: AppRadius.rLg,
-              side: const BorderSide(color: AppColors.surface3),
-            ),
-            child: Column(
+    // P65: a block inside the merged tab's scroll view — no padding, no
+    // second scroll view; same header/card style as every section.
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SettingsSectionHeader(
+          title: 'Sécurité',
+          subtitle: 'Choisissez qui (et quand) doit entrer un code',
+        ),
+        const SizedBox(height: AppSpacing.space4),
+        SettingsCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              RadioListTile<String>(
+                title: const Text('Désactivé'),
+                subtitle: const Text('Personne ne demande de code'),
+                value: 'off',
+                groupValue: _authMode,
+                activeColor: AppColors.primary,
+                onChanged: _saveAuthMode,
+              ),
+              const Divider(height: 1, color: AppColors.surface3),
+              RadioListTile<String>(
+                title: const Text('Connexion par session'),
+                subtitle: const Text('Choisir un vendeur en ouvrant l\'application'),
+                value: 'session',
+                groupValue: _authMode,
+                activeColor: AppColors.primary,
+                onChanged: _saveAuthMode,
+              ),
+              const Divider(height: 1, color: AppColors.surface3),
+              RadioListTile<String>(
+                title: const Text('PIN par commande'),
+                subtitle: const Text('Code à 4 chiffres avant chaque vente'),
+                value: 'per_order',
+                groupValue: _authMode,
+                activeColor: AppColors.primary,
+                onChanged: _saveAuthMode,
+              ),
+            ],
+          ),
+        ),
+        if (_userBox.isEmpty())
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.space3),
+            child: const Row(
               children: [
-                RadioListTile<String>(
-                  title: const Text('Désactivé'),
-                  subtitle: const Text('Pas d\'authentification requise'),
-                  value: 'off',
-                  groupValue: _authMode,
-                  onChanged: _saveAuthMode,
-                ),
-                const Divider(height: 1, color: AppColors.surface3),
-                RadioListTile<String>(
-                  title: const Text('Connexion Session'),
-                  subtitle: const Text('Sélectionner un utilisateur au lancement de l\'application'),
-                  value: 'session',
-                  groupValue: _authMode,
-                  onChanged: _saveAuthMode,
-                ),
-                const Divider(height: 1, color: AppColors.surface3),
-                RadioListTile<String>(
-                  title: const Text('PIN par Commande'),
-                  subtitle: const Text('Demander le PIN pour chaque nouvelle commande'),
-                  value: 'per_order',
-                  groupValue: _authMode,
-                  onChanged: _saveAuthMode,
+                Icon(Icons.warning_amber_rounded, color: AppColors.warning),
+                SizedBox(width: AppSpacing.space2),
+                Expanded(
+                  child: Text(
+                    'Ajoutez d\'abord un utilisateur pour activer ces options.',
+                    style: TextStyle(color: AppColors.warning),
+                  ),
                 ),
               ],
             ),
           ),
-          if (_userBox.isEmpty())
-            Padding(
-              padding: const EdgeInsets.all(AppSpacing.space4),
-              child: Row(
-                children: [
-                  const Icon(Icons.warning_amber_rounded, color: AppColors.warning),
-                  SizedBox(width: AppSpacing.space2),
-                  Expanded(
-                    child: Text(
-                      'Aucun utilisateur configuré. Les modes d\'authentification ne peuvent pas être activés.',
-                      style: const TextStyle(color: AppColors.warning),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
+      ],
     );
   }
 }

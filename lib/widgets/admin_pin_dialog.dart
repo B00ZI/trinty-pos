@@ -154,7 +154,8 @@ class _AdminPinDialogState extends State<AdminPinDialog>
                 shape: BoxShape.circle,
               ),
               child: Icon(
-                Icons.admin_panel_settings,
+                // P65: lock = the PIN/security icon, everywhere.
+                Icons.lock_outline,
                 size: headerIconSize,
                 color: Theme.of(context).colorScheme.primary,
               ),

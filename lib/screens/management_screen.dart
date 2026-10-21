@@ -180,8 +180,8 @@ class _ManagementScreenState extends ConsumerState<ManagementScreen> {
               ),
               ElevatedButton(
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentYellow,
-                  foregroundColor: AppColors.payNowText,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.surface0,
                 ),
                 onPressed: () {
                   Navigator.pop(ctx);
@@ -564,8 +564,8 @@ class _ProductsListSectionState extends ConsumerState<ProductsListSection> {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentYellow,
-                  foregroundColor: AppColors.payNowText,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.surface0,
                 ),
                 child: Text(product == null ? 'Ajouter' : 'Mettre à jour')),
           ],
@@ -799,8 +799,8 @@ class _CategoriesListSectionState extends ConsumerState<CategoriesListSection> {
                   }
                 },
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.accentYellow,
-                  foregroundColor: AppColors.payNowText,
+                  backgroundColor: AppColors.primary,
+                  foregroundColor: AppColors.surface0,
                 ),
                 child: const Text('Enregistrer')),
           ],

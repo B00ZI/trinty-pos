@@ -293,7 +293,7 @@ class _UserSelectionDialogState extends State<UserSelectionDialog>
                 isAction: true, onTap: _onBackspace),
             _buildKeypadButton('0', keySize),
             _buildKeypadButton('✓', keySize,
-                isAction: true, onTap: _verifyPin, color: AppColors.accentYellow),
+                isAction: true, onTap: _verifyPin, color: AppColors.primary),
           ],
         ),
       ],

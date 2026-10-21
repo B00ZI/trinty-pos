@@ -355,7 +355,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                           title: 'Bénéfice',
                           value: '${metrics.todayProfit.toStringAsFixed(2)} DH',
                           icon: Icons.trending_up,
-                          color: AppColors.warning,
+                          // P65: amber = real warnings only; profit is good
+                          // news, so it wears green like the money it is.
+                          color: AppColors.success,
                           trendText:
                               '${metrics.profitTrend.toStringAsFixed(1)}%',
                           isPositive: metrics.profitTrendPositive,

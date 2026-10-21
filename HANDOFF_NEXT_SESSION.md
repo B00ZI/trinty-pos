@@ -78,10 +78,11 @@ workflow rules, environment commands, what's done, what's next.
   test/batch4_backup_and_guards_test.dart test/p63_history_today_test.dart
   test/batch5_auth_and_errors_test.dart test/batch6_platform_and_live_test.dart
   test/batch7_categories_test.dart test/batch8_dashboard_trend_test.dart
-  test/batch9_french_strings_test.dart test/batch10_dialog_controllers_test.dart`) —
+  test/batch9_french_strings_test.dart test/batch10_dialog_controllers_test.dart
+  test/batch11_settings_ui_test.dart`) —
   bare `flutter test` hung once, and there is no `test/objectbox_test.dart`
   (`test/widget_test.dart` was deleted in batch 6 — broken template). Baseline:
-  **103/103 pass**.
+  **108/108 pass**.
 - Real-store tests need `objectbox.dll` on PATH:
   add `;C:\Users\HP\Documents\bozi\trinty-pos-2.0.0.2\build\windows\x64\runner\Debug`
   to `$env:Path` before `flutter test`; without it the batch3 store group **skips
@@ -119,6 +120,7 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
 | Batch 8 | (commit of 2026-10-21, see git log) | **P25 ✅** — owner: "go ahad and fix the fake numbers problem on dashbord" (the UI pass itself re-parked: "im planing to do big fix for cosestent ui and colors and better ux… another session"). The dashboard's 3 overview chips (Revenue/Orders/Profit) were hardcoded fiction (`+ 12.5%` `+ 8.4%` `+ 18.7%`, always green). Now `computeTrendPercent` (charts.dart) compares **these 7 days vs the previous 7** — green `+x.x %` up, red `-x.x %` down — and the chip **hides** when the previous week was empty (nothing honest to compare → no invented number). Same chip, real value. 6 new tests (`test/batch8_dashboard_trend_test.dart`: 4 math rules + 2 real-DB widget tests: −50.0 % on a real half-as-good week, no chip on a first week) |
 | Batch 9 | (commit of 2026-10-21, see git log) | **P40 ✅ + old-UI-files cleanup** — owner: "chek thos files if ther any thing importent if not ucan remove them… also… the snaky english things u can fix those". `UI_MODERNIZATION_PLAN.md` checked → removed (all important content already in PROBLEMS.md rows + `theme/app_colors.dart` + git history; the PDR itself was never in this repo). Every user-visible English leak fixed: "Dashboard" → "Tableau de bord" (page + hub card), metric cards → "Recettes/Commandes/Dépenses/Bénéfice", chart cards → "Aperçu des …", "Weekly" chip → "7 jours", day names → "Lun…Dim", date filter no longer prints English months, expense widget fully French ("Ajouter une dépense"…), printed-ticket lines → "Caisse moderne"/"Aucun article"/"Easify", Android notification channel → "Alertes parties de jeu" (id kept). Dev panel stays English on purpose (PIN 9999). **Guard test** `test/batch9_french_strings_test.dart` scans `lib/` so English can never sneak back. 2 new tests → **100/100**, analyze 155 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 10 | (commit of 2026-10-21, see git log) | **P64 ✅ — the owner's red screen after adding a user.** Cause: dialog closures created their TextEditingControllers outside the dialog and disposed them right after `await showDialog` — the dialog is still on screen (closing animation) and its fields rebuilt with dead controllers → "A TextEditingController was used after being disposed". Fix: the 3 dialogs (`_AddUserDialog`, `_ChangePinDialog` in settings_screen.dart, `_LabelInputDialog` in games_settings_section.dart) are real widgets now — they own their controllers, free them in their own `dispose()` (after leaving the screen), and carry their values out through the pop. The games hourly-rate field holds ONE controller for the section's life (was: a fresh undisposed one per rebuild). 3 new tests (`test/batch10_dialog_controllers_test.dart`) drive the real flows on a real store (add user, change PIN, add game post — through the admin keypad). 3 new tests → **103/103**, analyze 155 infos / 0 errors / 0 warnings; app rebuilt + restarted |
+| Batch 11 | (commit of 2026-10-21, see git log) | **P65 ✅ — the Settings UI pass, owner's "yes for all".** (1) **6 tabs** in importance order: Utilisateurs → Boutique → Imprimante → Horaires → Jeux → Maintenance — Sécurité merged into Utilisateurs (auth modes = a block in that tab; changing one asks the admin PIN *right there*, tab-level gate removed; Maintenance still PIN-gated to open, now index 5). (2) **Yellow deleted** — `accentYellow`/`accentYellowLight`/`payNowBg`/`payNowText` removed from `app_colors.dart`, all CTAs teal (order Confirmer, Payer/Valider, all save buttons, hub Commande, keypad ✓, rail/mobile tabs selection); new kit `lib/widgets/settings_shell.dart` = one header/card/button style for every section; French texts simplified (short titles: Imprimante, Utilisateurs, Boutique, Horaires, Sécurité, Postes de jeu, Tarif horaire). (3) **Icons unified**: lock = PIN/security (keypad header, PIN fields, dialog titles), schedule = time (Horaires, expense list). (4) **Amber only for real warnings**: kept MODIFIÉE badge, games timer, "admin can't be deleted", "add a user first"; Bénéfice card → green, hub Gestion → violet, dev-panel filter → teal. Bonus: English leak batch 9 missed in `expense_tracking.dart` (`Title/Amount/Cancel/Add/Added:/Delete` → French). 5 new tests (`test/batch11_settings_ui_test.dart`: yellow source-scan, amber-restricted-to-4-files source-scan, 6-tab order, Maintenance gate, security-change gate) → **108/108**, analyze **146** infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Earlier (pre-batch, security/DB) | per Decisions log in PROBLEMS.md | P01 ⚠️ keep · P02 ✅ · P03 ✅ (dev panel PIN 9999) · P04 ✅ (PIN-gated maintenance) · P05 ⚠️ by design · P06 ✅ · P07 ✅ (desktop DB in %LOCALAPPDATA%) · P08 ✅ fail-closed activation · P09 ⚠️ · P10 ⚠️ (owner must back up debug.keystore) · P11 ❌ not a problem · P12 ✅ transactions · P59 ✅ category dropdown crash |
 
 ## 4. What's NEXT (in order)
@@ -134,6 +136,25 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    this week beat the previous 7 days, **red `-x.x %`** when it was worse, and
    **no chip at all** when the previous 7 days were empty (totals still show).
    The old `+ 12.5%` / `+ 8.4%` / `+ 18.7%` fiction can never appear again.
+   **Batch 11 (Settings) quick check, plain French steps:**
+   1. Ouvrir **Paramètres** → il y a **6 onglets seulement** : Utilisateurs,
+      Boutique, Imprimante, Horaires, Jeux, Maintenance (plus d'onglet
+      "Sécurité" séparé — il est dans Utilisateurs).
+   2. Onglet **Utilisateurs** → en dessous, le bloc **Sécurité** avec les 3
+      modes ; toucher "PIN par commande" → le **clavier admin apparaît**
+      (PIN `0000`) → confirmer → le mode est coché + "Sécurité mise à jour".
+   3. Onglet **Maintenance** → le PIN admin est toujours demandé à
+      l'ouverture ; annuler → on reste sur Utilisateurs.
+   4. **Plus de jaune nulle part** : boutons "Confirmer" (commande),
+      "Payer/Valider", tous les "Enregistrer", la carte "Commande" du hub,
+      la coche ✓ du clavier PIN → tout est **vert canard (teal)**.
+   5. **Le jaune/ambre = avertissements seulement** : badge "MODIFIÉE" en
+      Histoire, chrono des jeux presque fini, messages "admin ne peut pas
+      être supprimé" / "ajoutez d'abord un utilisateur". La carte
+      "Bénéfice" du tableau de bord est maintenant **verte**, la carte
+      "Gestion" du hub **violette**.
+   6. Vieux wording : titres courts partout ("Imprimante", "Boutique",
+      "Horaires" avec "Quand ouvrez-vous et fermez-vous ?").
 2. **After the owner's UI/UX session: build a fresh APK** (recipe §6) — the
    current `Documents\Easify-v3.0.0.apk` predates his UI changes and stays
    only as the interim build. He installs the fresh one on a tablet that
@@ -149,8 +170,10 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    (pointycastle override in license path — keep, owner decided). ~~P21~~ done
    in batch 7, ~~P40~~ done in batch 9.
 4. **Section D UI items — the owner's own pass, SECTION BY SECTION, starting
-   with Settings** (his call 2026-10-21): remaining **P38** (teal theme — decide
-   keep vs swap; all colours live in `theme/app_colors.dart`, one-file swap),
+   with Settings** (his call 2026-10-21). ~~Settings = batch 11 (P65)~~ done:
+   6 tabs, no yellow, icons + texts unified. Remaining: **P38** (teal theme —
+   the yellow removal already committed him to teal; decide keep vs swap; all
+   colours live in `theme/app_colors.dart`, one-file swap),
    **P39** (order-screen card/cart sizes back to spec), **P41** (image
    `errorBuilder` fallback on product/category cards), **P58** (tap-to-select
    products, no long-press; multi-select delete proposed — design not yet

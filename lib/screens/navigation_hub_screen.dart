@@ -241,7 +241,8 @@ class _NavigationHubScreenState extends ConsumerState<NavigationHubScreen> {
                       icon: Icons.shopping_cart_rounded,
                       title: 'Commande',
                       subtitle: 'Créer une nouvelle commande',
-                      color: AppColors.accentYellow,
+                      // P65: teal, the main action of the app (was yellow).
+                      color: AppColors.primary,
                       onTap: () => _navigateTo(AppRoutes.order),
                       compact: isMobile,
                     ),
@@ -274,7 +275,9 @@ class _NavigationHubScreenState extends ConsumerState<NavigationHubScreen> {
                       icon: Icons.inventory_2_rounded,
                       title: 'Gestion',
                       subtitle: 'Produits, catégories, dépenses',
-                      color: AppColors.warning,
+                      // P65: amber = real warnings only, so this decorative
+                      // card joins the violet family instead.
+                      color: AppColors.completed,
                       onTap: () => _navigateTo(AppRoutes.management),
                       compact: isMobile,
                     ),

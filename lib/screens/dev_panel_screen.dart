@@ -290,14 +290,15 @@ class _DevPanelScreenState extends ConsumerState<DevPanelScreen> {
                       padding: const EdgeInsets.only(bottom: 16),
                       child: Row(
                         children: [
-                          Icon(Icons.filter_alt, color: AppColors.warning),
+                          // P65: teal (amber is for real warnings only).
+                          Icon(Icons.filter_alt, color: AppColors.primary),
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
                               'Filtré du: ${DateFormat('dd/MM/yyyy').format(_startDate!)} au ${DateFormat('dd/MM/yyyy').format(_endDate!)}',
                               style: TextStyle(
                                   fontWeight: FontWeight.bold,
-                                  color: AppColors.warning),
+                                  color: AppColors.primary),
                               overflow: TextOverflow.ellipsis,
                             ),
                           ),

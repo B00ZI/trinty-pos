@@ -240,8 +240,8 @@ class _StoreConfigWidgetState extends State<StoreConfigWidget> {
                       label: const Text('Enregistrer les Détails'),
                       style: ElevatedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 12),
-                        backgroundColor: AppColors.accentYellow,
-                        foregroundColor: AppColors.payNowText,
+                        backgroundColor: AppColors.primary,
+                        foregroundColor: AppColors.surface0,
                       ),
                     ),
                   ),

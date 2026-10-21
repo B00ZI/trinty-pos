@@ -214,8 +214,8 @@ class _PaymentDialogState extends State<PaymentDialog> {
               ? () => Navigator.pop(context, true)
               : null,
           style: ElevatedButton.styleFrom(
-            backgroundColor: AppColors.accentYellow,
-            foregroundColor: AppColors.payNowText,
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface0,
           ),
           child: const Text('Valider'),
         ),

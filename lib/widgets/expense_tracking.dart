@@ -136,7 +136,7 @@ class _AddableListWidgetState extends State<AddableListWidget> {
                 controller: _titleController,
                 autofocus: true,
                 decoration: InputDecoration(
-                  labelText: 'Title',
+                  labelText: 'Titre',
                   prefixIcon: const Icon(Icons.label_outline),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -147,7 +147,7 @@ class _AddableListWidgetState extends State<AddableListWidget> {
               TextField(
                 controller: _amountController,
                 decoration: InputDecoration(
-                  labelText: 'Amount',
+                  labelText: 'Montant',
                   prefixIcon: const Icon(Icons.attach_money),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -165,15 +165,15 @@ class _AddableListWidgetState extends State<AddableListWidget> {
                 _amountController.clear();
                 Navigator.of(dialogContext).pop();
               },
-              child: const Text('Cancel'),
+              child: const Text('Annuler'),
             ),
             FilledButton.icon(
               onPressed: () => _addItem(dialogContext),
               icon: const Icon(Icons.check, size: 18),
-              label: const Text('Add'),
+              label: const Text('Ajouter'),
               style: FilledButton.styleFrom(
-                backgroundColor: AppColors.accentYellow,
-                foregroundColor: AppColors.payNowText,
+                backgroundColor: AppColors.primary,
+                foregroundColor: AppColors.surface0,
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(10),
                 ),
@@ -378,11 +378,11 @@ class _ListItemCard extends StatelessWidget {
                   const SizedBox(height: 2),
                   Row(
                     children: [
-                      Icon(Icons.access_time,
+                      Icon(Icons.schedule,
                           size: 12, color: AppColors.ink4),
                       const SizedBox(width: 4),
                       Text(
-                        'Added: ${_formatDate(item.createdAt)}',
+                        'Ajouté : ${_formatDate(item.createdAt)}',
                         style: TextStyle(
                             fontSize: 12, color: AppColors.ink3),
                       ),
@@ -402,7 +402,7 @@ class _ListItemCard extends StatelessWidget {
             IconButton(
               icon: Icon(Icons.delete_outline, color: errorColor),
               onPressed: onDelete,
-              tooltip: 'Delete',
+              tooltip: 'Supprimer',
             ),
           ],
         ),
