@@ -160,6 +160,8 @@ class _AppShellState extends ConsumerState<AppShell> {
   /// The destination list is rebuilt from this one function so the
   /// sidebar, the mobile tabs and the body can never disagree about
   /// which sections exist (Jeux follows show_games_tab).
+  /// Order is the owner's call (2026-10-22): Commande → Historique →
+  /// Jeux → Gestion → Tableau de bord.
   List<_SectionSpec> _specsFor(bool showGames) => [
         const _SectionSpec(
           path: AppRoutes.order,
@@ -181,16 +183,16 @@ class _AppShellState extends ConsumerState<AppShell> {
             label: 'Jeux',
           ),
         const _SectionSpec(
-          path: AppRoutes.dashboard,
-          icon: Icons.analytics_outlined,
-          selectedIcon: Icons.analytics,
-          label: 'Tableau de bord',
-        ),
-        const _SectionSpec(
           path: AppRoutes.management,
           icon: Icons.inventory_2_outlined,
           selectedIcon: Icons.inventory_2,
           label: 'Gestion',
+        ),
+        const _SectionSpec(
+          path: AppRoutes.dashboard,
+          icon: Icons.analytics_outlined,
+          selectedIcon: Icons.analytics,
+          label: 'Tableau de bord',
         ),
       ];
 
@@ -261,7 +263,9 @@ class _AppShellState extends ConsumerState<AppShell> {
 
   Widget _buildSidebar(List<_SectionSpec> specs, String currentPath) {
     return Container(
-      width: 104,
+      // Owner (2026-10-22): labels removed → the rail slims to 72px and
+      // the freed width goes back to the product grid.
+      width: 72,
       color: AppColors.surface1,
       child: Column(
         children: [
@@ -296,85 +300,36 @@ class _AppShellState extends ConsumerState<AppShell> {
             ),
           ),
           Container(height: 1, color: AppColors.surface3),
+          // Owner (2026-10-22): bottom keeps exactly two icons —
+          // ⚙ Paramètres (full-screen) + the account icon that opens
+          // the user picker (styled like Gestion's backup icon).
           Padding(
-            padding: const EdgeInsets.all(AppSpacing.space2),
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.space2,
+                vertical: AppSpacing.space2),
             child: Column(
               children: [
-                // ⚙ Paramètres opens FULL-SCREEN (owner's choice) — the
-                // sidebar never shows two rails at once.
-                InkWell(
+                IconButton(
                   key: const Key('app-shell-settings'),
-                  onTap: () => context.push(AppRoutes.settings),
-                  borderRadius: AppRadius.rMd,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(
-                        horizontal: AppSpacing.space2,
-                        vertical: AppSpacing.space2),
-                    child: Row(
-                      children: [
-                        Icon(Icons.settings_outlined,
-                            size: 20, color: AppColors.ink3),
-                        SizedBox(width: 6),
-                        Expanded(
-                          child: Text(
-                            'Paramètres',
-                            style: TextStyle(
-                              fontSize: 11.5,
-                              color: AppColors.ink3,
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
+                  onPressed: () => context.push(AppRoutes.settings),
+                  icon: const Icon(Icons.settings_outlined,
+                      size: 22, color: AppColors.ink3),
+                  tooltip: 'Paramètres',
+                  visualDensity: VisualDensity.compact,
                 ),
-                if (_selectedUser != null) ...[
-                  const SizedBox(height: AppSpacing.space1),
-                  Tooltip(
-                    message: "Changer d'utilisateur",
-                    child: InkWell(
-                      onTap: () => _showUserSelectionFlow(),
-                      borderRadius: AppRadius.rMd,
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.space2,
-                            vertical: AppSpacing.space1),
-                        child: Row(
-                          children: [
-                            CircleAvatar(
-                              radius: 13,
-                              backgroundColor: AppColors.primaryLight,
-                              child: Text(
-                                _selectedUser!.name[0].toUpperCase(),
-                                style: const TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.primary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 6),
-                            Expanded(
-                              child: Text(
-                                _selectedUser!.name,
-                                style: const TextStyle(
-                                  fontSize: 11.5,
-                                  color: AppColors.ink1,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                            const Icon(Icons.swap_horiz_rounded,
-                                size: 16, color: AppColors.ink3),
-                          ],
-                        ),
-                      ),
-                    ),
+                IconButton(
+                  key: const Key('app-shell-account'),
+                  onPressed: () => _showUserSelectionFlow(),
+                  icon: Icon(
+                    Icons.person_outline,
+                    size: 22,
+                    color: _selectedUser != null
+                        ? AppColors.primary
+                        : AppColors.ink3,
                   ),
-                ],
+                  tooltip: "Changer d'utilisateur",
+                  visualDensity: VisualDensity.compact,
+                ),
               ],
             ),
           ),
@@ -383,41 +338,31 @@ class _AppShellState extends ConsumerState<AppShell> {
     );
   }
 
-  /// One destination, dressed like the Settings rail (P65): teal
-  /// indicator + teal label when selected, quiet gray otherwise.
+  /// One destination — icon only, dead-center in the rail (owner's
+  /// call: text removed 2026-10-22). The tooltip keeps the name, same
+  /// convention as Gestion's icons.
   Widget _buildNavItem(_SectionSpec spec, bool selected) {
-    return InkWell(
-      onTap: () => _selectSection(spec.path),
-      borderRadius: AppRadius.rMd,
-      child: Container(
-        margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.12)
-              : Colors.transparent,
-          borderRadius: AppRadius.rMd,
-        ),
-        child: Column(
-          children: [
-            Icon(
+    return Tooltip(
+      message: spec.label,
+      child: InkWell(
+        onTap: () => _selectSection(spec.path),
+        borderRadius: AppRadius.rMd,
+        child: Container(
+          margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          height: 46,
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
+            borderRadius: AppRadius.rMd,
+          ),
+          child: Center(
+            child: Icon(
               selected ? spec.selectedIcon : spec.icon,
-              size: 22,
+              size: 24,
               color: selected ? AppColors.primary : AppColors.ink4,
             ),
-            const SizedBox(height: 4),
-            Text(
-              spec.label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? AppColors.primary : AppColors.ink4,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -463,48 +408,44 @@ class _AppShellState extends ConsumerState<AppShell> {
             onPressed: () => context.push(AppRoutes.settings),
             tooltip: 'Paramètres',
           ),
-          if (_selectedUser != null)
-            IconButton(
-              icon: const Icon(Icons.swap_horiz_rounded,
-                  size: 20, color: AppColors.ink3),
-              onPressed: () => _showUserSelectionFlow(),
-              tooltip: "Changer d'utilisateur",
+          // Account icon always visible (opens the picker); teal when a
+          // user is connected — same idea as the desktop footer.
+          IconButton(
+            key: const Key('app-shell-account'),
+            onPressed: () => _showUserSelectionFlow(),
+            icon: Icon(
+              Icons.person_outline,
+              size: 20,
+              color: _selectedUser != null
+                  ? AppColors.primary
+                  : AppColors.ink3,
             ),
+            tooltip: "Changer d'utilisateur",
+          ),
         ],
       ),
     );
   }
 
   Widget _buildMobileTab(_SectionSpec spec, bool selected) {
-    return GestureDetector(
-      onTap: () => _selectSection(spec.path),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
-        decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primary.withValues(alpha: 0.12)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              selected ? spec.selectedIcon : spec.icon,
-              size: 16,
-              color: selected ? AppColors.primary : AppColors.ink3,
-            ),
-            const SizedBox(width: 6),
-            Text(
-              spec.label,
-              style: TextStyle(
-                fontSize: 12.5,
-                fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                color: selected ? AppColors.primary : AppColors.ink3,
-              ),
-            ),
-          ],
+    return Tooltip(
+      message: spec.label,
+      child: GestureDetector(
+        onTap: () => _selectSection(spec.path),
+        child: Container(
+          padding: const EdgeInsets.all(10),
+          margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
+          decoration: BoxDecoration(
+            color: selected
+                ? AppColors.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Icon(
+            selected ? spec.selectedIcon : spec.icon,
+            size: 18,
+            color: selected ? AppColors.primary : AppColors.ink3,
+          ),
         ),
       ),
     );

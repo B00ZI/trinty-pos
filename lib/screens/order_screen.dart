@@ -114,84 +114,89 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       body: SafeArea(
         child: Column(
           children: [
-            // Slim header bar
-            Container(
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-              decoration: const BoxDecoration(
-                color: AppColors.surface0,
-                border: Border(bottom: BorderSide(color: AppColors.surface3, width: 1)),
-              ),
-              child: Row(
-                children: [
-                  if (widget.showBackButton)
+            // Slim header bar — PUSHED instances only (owner, 2026-10-22):
+            // inside the shell the whole bar was dead weight (back arrow
+            // gone, Histoire lives in the sidebar, the cart header already
+            // counts articles), so embedded mode drops it and the 56px go
+            // to the product grid + cart. Edit mode (Histoire → Modifier)
+            // keeps it: back arrow + "Modifier N°X" live here.
+            if (widget.showBackButton)
+              Container(
+                height: 56,
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface0,
+                  border: Border(bottom: BorderSide(color: AppColors.surface3, width: 1)),
+                ),
+                child: Row(
+                  children: [
                     IconButton(
                       icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
                       color: AppColors.ink0,
                       onPressed: () => context.pop(),
                     ),
-                  const SizedBox(width: AppSpacing.space2),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isEditing
-                              ? 'Modifier N°${widget.orderToEdit!.orderNumber}'
-                              : 'Nouvelle Commande',
-                          style: const TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w700,
-                            color: AppColors.ink0,
-                            letterSpacing: -0.3,
-                          ),
-                        ),
-                        if (isEditing)
-                          const Text(
-                            'Modifiez les articles puis confirmez',
-                            style: TextStyle(
-                              fontSize: 11,
-                              color: AppColors.ink3,
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.receipt_long_rounded, size: 20),
-                    color: AppColors.ink3,
-                    onPressed: () => context.push(AppRoutes.history),
-                    tooltip: 'Historique',
-                  ),
-                  if (itemCount > 0)
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: AppColors.primaryLight,
-                        borderRadius: AppRadius.rFull,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+                    const SizedBox(width: AppSpacing.space2),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          const Icon(Icons.shopping_bag_outlined,
-                              size: 14, color: AppColors.primary),
-                          const SizedBox(width: 4),
                           Text(
-                            '$itemCount',
+                            isEditing
+                                ? 'Modifier N°${widget.orderToEdit!.orderNumber}'
+                                : 'Nouvelle Commande',
                             style: const TextStyle(
-                              fontSize: 13,
+                              fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: AppColors.primary,
+                              color: AppColors.ink0,
+                              letterSpacing: -0.3,
                             ),
                           ),
+                          if (isEditing)
+                            const Text(
+                              'Modifiez les articles puis confirmez',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: AppColors.ink3,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
                         ],
                       ),
                     ),
-                ],
+                    IconButton(
+                      icon: const Icon(Icons.receipt_long_rounded, size: 20),
+                      color: AppColors.ink3,
+                      onPressed: () => context.push(AppRoutes.history),
+                      tooltip: 'Historique',
+                    ),
+                    if (itemCount > 0)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryLight,
+                          borderRadius: AppRadius.rFull,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.shopping_bag_outlined,
+                                size: 14, color: AppColors.primary),
+                            const SizedBox(width: 4),
+                            Text(
+                              '$itemCount',
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.primary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
-            ),
 
             // Main content
             Expanded(

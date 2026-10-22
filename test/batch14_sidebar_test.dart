@@ -15,6 +15,7 @@ import 'package:Easify/screens/app_shell.dart';
 import 'package:Easify/screens/dashboard_screen.dart';
 import 'package:Easify/screens/management_screen.dart';
 import 'package:Easify/screens/order_screen.dart';
+import 'package:Easify/theme/app_colors.dart';
 
 /// Batch 14 — P68: the sidebar shell.
 ///
@@ -23,6 +24,11 @@ import 'package:Easify/screens/order_screen.dart';
 /// sections switch in place, Paramètres still opens full-screen, the
 /// dashboard stays admin-PIN-gated, and the 5-taps-on-the-logo dev
 /// keypad moved to the sidebar logo.
+///
+/// Owner polish (2026-10-22, same day): the rail is icon-only (names
+/// live in tooltips), the order is Commande → Historique → Jeux →
+/// Gestion → Tableau de bord, the footer is two icons (⚙ + account),
+/// and the embedded order screen lost its top bar entirely.
 void main() {
   final storeAvailable = Platform.environment['PATH']?.split(';').any(
           (d) => File('$d/objectbox.dll').existsSync()) ??
@@ -70,6 +76,15 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  /// The account icon in the sidebar footer — teal when a user is
+  /// connected, gray when nobody is.
+  Icon accountIcon(WidgetTester tester) => tester.widget<Icon>(
+        find.descendant(
+          of: find.byKey(const Key('app-shell-account')),
+          matching: find.byIcon(Icons.person_outline),
+        ),
+      );
+
   test('P68: the welcome hub is gone and the shell took over (source scan)',
       () {
     expect(File('lib/screens/navigation_hub_screen.dart').existsSync(), isFalse,
@@ -106,7 +121,7 @@ void main() {
   });
 
   testWidgets(
-      'P68: the app boots straight into Commande — sidebar, no back arrow',
+      'P68: the app boots straight into Commande — icon rail, no top bar',
       (tester) async {
     final (:box, :store) = freshStore();
     addTearDown(store.close);
@@ -115,21 +130,45 @@ void main() {
 
     // Straight into the order screen: no welcome, no card grid.
     expect(find.byType(OrderScreen), findsOneWidget);
-    expect(find.text('Nouvelle Commande'), findsOneWidget);
     expect(find.text('Bienvenue'), findsNothing);
     expect(find.text('Sélectionnez une section'), findsNothing);
 
-    // Every main page lost its back arrow — the sidebar IS the way out.
+    // Owner (2026-10-22): the embedded order screen dropped its whole
+    // top bar — no title, no back arrow, no receipt shortcut.
+    expect(find.text('Nouvelle Commande'), findsNothing,
+        reason: 'Embedded Commande shows no header anymore');
     expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsNothing,
         reason: 'Embedded sections must not show a back arrow');
 
-    // The sidebar lists the sections…
-    expect(find.text('Commande'), findsOneWidget);
-    expect(find.text('Historique'), findsOneWidget);
-    expect(find.text('Gestion'), findsOneWidget);
-    expect(find.text('Tableau de bord'), findsOneWidget);
+    // The rail is icon-only: the names live in the tooltips.
+    expect(find.byTooltip('Commande'), findsOneWidget);
+    expect(find.byTooltip('Historique'), findsOneWidget);
+    expect(find.byTooltip('Gestion'), findsOneWidget);
+    expect(find.byTooltip('Tableau de bord'), findsOneWidget);
     // …but Jeux stays hidden until Paramètres turns it on.
-    expect(find.text('Jeux'), findsNothing);
+    expect(find.byTooltip('Jeux'), findsNothing);
+
+    // No leftover text labels anywhere in the rail.
+    expect(find.text('Commande'), findsNothing);
+    expect(find.text('Gestion'), findsNothing);
+  }, skip: storeSkip != null);
+
+  testWidgets(
+      'P68: tab order is Commande → Historique → (Jeux) → Gestion → '
+      'Tableau de bord', (tester) async {
+    final (:box, :store) = freshStore();
+    addTearDown(store.close);
+
+    await pumpShell(tester, box,
+        prefs: const {'show_games_tab': true});
+
+    // Each destination is higher on the rail than the next one.
+    double yOf(String label) => tester.getTopLeft(find.byTooltip(label)).dy;
+    expect(yOf('Commande'), lessThan(yOf('Historique')));
+    expect(yOf('Historique'), lessThan(yOf('Jeux')));
+    expect(yOf('Jeux'), lessThan(yOf('Gestion')),
+        reason: 'Owner order: Gestion BEFORE Tableau de bord');
+    expect(yOf('Gestion'), lessThan(yOf('Tableau de bord')));
   }, skip: storeSkip != null);
 
   testWidgets('P68: the sidebar switches sections in place', (tester) async {
@@ -138,17 +177,17 @@ void main() {
 
     await pumpShell(tester, box);
 
-    await tester.tap(find.text('Gestion'));
+    await tester.tap(find.byTooltip('Gestion'));
     await tester.pumpAndSettle();
     expect(find.byType(ManagementScreen), findsOneWidget);
     expect(find.byType(OrderScreen), findsNothing);
 
     // Tapping the current section again is a no-op, not a crash.
-    await tester.tap(find.text('Gestion'));
+    await tester.tap(find.byTooltip('Gestion'));
     await tester.pumpAndSettle();
     expect(find.byType(ManagementScreen), findsOneWidget);
 
-    await tester.tap(find.text('Commande'));
+    await tester.tap(find.byTooltip('Commande'));
     await tester.pumpAndSettle();
     expect(find.byType(OrderScreen), findsOneWidget);
     expect(find.byType(ManagementScreen), findsNothing);
@@ -162,9 +201,9 @@ void main() {
     await pumpShell(tester, box,
         prefs: const {'show_games_tab': true});
 
-    expect(find.text('Jeux'), findsOneWidget,
+    expect(find.byTooltip('Jeux'), findsOneWidget,
         reason: 'show_games_tab=true must surface the Jeux destination');
-    expect(find.text('Gestion'), findsOneWidget,
+    expect(find.byTooltip('Gestion'), findsOneWidget,
         reason: 'the other destinations must stay');
   }, skip: storeSkip != null);
 
@@ -176,7 +215,7 @@ void main() {
 
     await pumpShell(tester, box);
 
-    await tester.tap(find.text('Tableau de bord'));
+    await tester.tap(find.byTooltip('Tableau de bord'));
     await tester.pumpAndSettle();
     expect(find.text('Accès Administrateur'), findsOneWidget,
         reason: 'The dashboard keeps its admin gate after the hub died');
@@ -194,7 +233,7 @@ void main() {
         findsOneWidget);
 
     // Right code → the dashboard opens.
-    await tester.tap(find.text('Tableau de bord'));
+    await tester.tap(find.byTooltip('Tableau de bord'));
     await tester.pumpAndSettle();
     for (var i = 0; i < 4; i++) {
       await tester.tap(find.text('0'));
@@ -251,7 +290,70 @@ void main() {
 
     expect(find.text('Sélectionner un utilisateur'), findsNothing);
     expect(find.text('Connecté en tant que : Karim'), findsOneWidget);
-    expect(find.text('Karim'), findsOneWidget,
-        reason: 'The sidebar footer chip shows who is connected');
+    // The name chip is gone — the account icon turns teal instead.
+    expect(find.text('Karim'), findsNothing);
+    expect(accountIcon(tester).color, AppColors.primary,
+        reason: 'The account icon shows who is connected by its color');
+  }, skip: storeSkip != null);
+
+  testWidgets('P68: the account icon opens the user picker (cancelable)',
+      (tester) async {
+    final (:box, :store) = freshStore();
+    addTearDown(store.close);
+    final (hash, salt) = AppUser.hashPin('1234');
+    box.userBox.put(AppUser(name: 'Karim', pin: hash, pinSalt: salt));
+
+    await pumpShell(tester, box); // auth off → nobody connected
+
+    // Gray while nobody is connected.
+    expect(accountIcon(tester).color, AppColors.ink3);
+
+    // A simple icon, like Gestion's backup one → opens the modal.
+    await tester.tap(find.byKey(const Key('app-shell-account')));
+    await tester.pumpAndSettle();
+    expect(find.text('Sélectionner un utilisateur'), findsOneWidget);
+    expect(find.text('Annuler'), findsOneWidget,
+        reason: 'Tapping the icon is cancelable, unlike the session boot');
+
+    await tester.tap(find.text('Karim'));
+    await tester.pump();
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.text('${i + 1}'));
+      await tester.pump();
+    }
+    await tester.pumpAndSettle();
+
+    expect(find.text('Connecté en tant que : Karim'), findsOneWidget);
+    expect(accountIcon(tester).color, AppColors.primary);
+  }, skip: storeSkip != null);
+
+  testWidgets(
+      'P68: a pushed order screen keeps its top bar (embedded drops it)',
+      (tester) async {
+    final (:box, :store) = freshStore();
+    addTearDown(store.close);
+
+    // In the shell: no header at all (asserted in the boot test too).
+    await pumpShell(tester, box);
+    expect(find.byType(OrderScreen), findsOneWidget);
+    expect(find.text('Nouvelle Commande'), findsNothing);
+    expect(find.byIcon(Icons.receipt_long_rounded),
+        findsNWidgets(1), // only the cart panel's decorative icon
+        reason: 'The header receipt button must be gone when embedded');
+
+    // Pushed instance (router default): the bar comes back — back
+    // arrow + title are what make a pushed screen usable. (Same override
+    // count as pumpShell — Riverpod rejects adding/removing overrides.)
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        objectBoxProvider.overrideWithValue(box),
+        activationGateProvider.overrideWith((ref) async => true),
+      ],
+      child: const MaterialApp(home: OrderScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Nouvelle Commande'), findsOneWidget);
+    expect(find.byIcon(Icons.arrow_back_ios_new_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.receipt_long_rounded), findsNWidgets(2));
   }, skip: storeSkip != null);
 }
