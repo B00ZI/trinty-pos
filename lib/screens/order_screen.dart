@@ -29,12 +29,16 @@ class OrderScreen extends ConsumerStatefulWidget {
   final order_model.Order? orderToEdit;
   final String? initialCategory;
   final AppUser? assignedUser;
+  // P68: false when embedded in AppShell (the sidebar is the navigation);
+  // true (default) for router-pushed instances — Histoire → Modifier.
+  final bool showBackButton;
 
   const OrderScreen({
     super.key,
     this.orderToEdit,
     this.initialCategory,
     this.assignedUser,
+    this.showBackButton = true,
   });
 
   @override
@@ -120,11 +124,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                    color: AppColors.ink0,
-                    onPressed: () => context.pop(),
-                  ),
+                  if (widget.showBackButton)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                      color: AppColors.ink0,
+                      onPressed: () => context.pop(),
+                    ),
                   const SizedBox(width: AppSpacing.space2),
                   Expanded(
                     child: Column(
@@ -1053,7 +1058,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
             const SnackBar(
                 content: Text('Commande mise à jour avec succès !')),
           );
-          Navigator.of(context).pop();
+          // P68: embedded (shell) instances never pop the shell.
+          if (widget.showBackButton) Navigator.of(context).pop();
         }
       } else {
         final orderNumber = orderRepo.getNextOrderNumber();
@@ -1116,7 +1122,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Commande mise à jour avec succès !')),
       );
-      if (mounted) Navigator.of(context).pop();
+      // P68: only pop when pushed (Histoire → Modifier). The shell's
+      // embedded instance must stay put.
+      if (mounted && widget.showBackButton) Navigator.of(context).pop();
     } else {
       final orderNumber = orderRepo.getNextOrderNumber();
       order = order_model.Order(

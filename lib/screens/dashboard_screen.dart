@@ -15,7 +15,9 @@ import '../theme/app_spacing.dart';
 import '../theme/app_radius.dart';
 
 class DashboardScreen extends ConsumerStatefulWidget {
-  const DashboardScreen({super.key});
+  // P68: false when embedded in AppShell; true (default) when pushed.
+  final bool showBackButton;
+  const DashboardScreen({super.key, this.showBackButton = true});
 
   @override
   ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
@@ -156,11 +158,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                    color: AppColors.ink0,
-                    onPressed: () => context.pop(),
-                  ),
+                  if (widget.showBackButton)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                      color: AppColors.ink0,
+                      onPressed: () => context.pop(),
+                    ),
                   const SizedBox(width: AppSpacing.space2),
                   const Expanded(
                     child: Text(

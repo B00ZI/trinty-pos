@@ -22,8 +22,15 @@ import '../theme/app_radius.dart';
 
 class HistoryScreen extends ConsumerStatefulWidget {
   final AppUser? currentUser;
+  // P68: false when embedded in AppShell; true (default) when pushed
+  // through the router (Commande → receipt button → full-screen Histoire).
+  final bool showBackButton;
 
-  const HistoryScreen({super.key, this.currentUser});
+  const HistoryScreen({
+    super.key,
+    this.currentUser,
+    this.showBackButton = true,
+  });
 
   @override
   ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
@@ -165,11 +172,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 padding: const EdgeInsets.symmetric(horizontal: 4),
                 child: Row(
                   children: [
-                    IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                      color: AppColors.ink0,
-                      onPressed: () => context.pop(),
-                    ),
+                    if (widget.showBackButton)
+                      IconButton(
+                        icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                        color: AppColors.ink0,
+                        onPressed: () => context.pop(),
+                      ),
                     Expanded(
                       child: BusinessDayFilter(
                         selectedDate: _selectedBusinessDay,

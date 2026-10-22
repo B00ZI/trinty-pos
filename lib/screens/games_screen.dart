@@ -22,7 +22,13 @@ import '../theme/app_radius.dart';
 
 class GamesScreen extends ConsumerStatefulWidget {
   final AppUser? assignedUser;
-  const GamesScreen({super.key, this.assignedUser});
+  // P68: false when embedded in AppShell; true (default) when pushed.
+  final bool showBackButton;
+  const GamesScreen({
+    super.key,
+    this.assignedUser,
+    this.showBackButton = true,
+  });
 
   @override
   ConsumerState<GamesScreen> createState() => _GamesScreenState();
@@ -401,11 +407,12 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
               ),
               child: Row(
                 children: [
-                  IconButton(
-                    icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                    color: AppColors.ink0,
-                    onPressed: () => context.pop(),
-                  ),
+                  if (widget.showBackButton)
+                    IconButton(
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                      color: AppColors.ink0,
+                      onPressed: () => context.pop(),
+                    ),
                   const SizedBox(width: AppSpacing.space2),
                   const Expanded(
                     child: Text(

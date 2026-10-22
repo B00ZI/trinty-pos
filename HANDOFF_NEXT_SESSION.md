@@ -70,7 +70,7 @@ workflow rules, environment commands, what's done, what's next.
   → `Stop-Process -Name Easify -Force -ErrorAction SilentlyContinue`
   → `Start-Process "...\build\windows\x64\runner\Debug\Easify.exe"`.
 - Analyze: exits code 1 when infos exist (**normal**); PowerShell shows harmless
-  NativeCommandError noise on stderr. Baseline: **155 infos / 0 errors / 0 warnings** —
+  NativeCommandError noise on stderr. Baseline: **146 infos / 0 errors / 0 warnings** —
   stay ≤ 178 infos, 0 errors.
 - Tests: **always pass file paths explicitly**
   (`flutter test test/batch1_printing_test.dart test/batch2_extras_test.dart
@@ -80,10 +80,10 @@ workflow rules, environment commands, what's done, what's next.
   test/batch7_categories_test.dart test/batch8_dashboard_trend_test.dart
   test/batch9_french_strings_test.dart test/batch10_dialog_controllers_test.dart
   test/batch11_settings_ui_test.dart test/batch12_hours_list_test.dart
-  test/batch13_surge_cleanup_test.dart`) —
+  test/batch13_surge_cleanup_test.dart test/batch14_sidebar_test.dart`) —
   bare `flutter test` hung once, and there is no `test/objectbox_test.dart`
   (`test/widget_test.dart` was deleted in batch 6 — broken template). Baseline:
-  **112/112 pass**.
+  **119/119 pass**.
 - Real-store tests need `objectbox.dll` on PATH:
   add `;C:\Users\HP\Documents\bozi\trinty-pos-2.0.0.2\build\windows\x64\runner\Debug`
   to `$env:Path` before `flutter test`; without it the batch3 store group **skips
@@ -124,6 +124,7 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
 | Batch 11 | (commit of 2026-10-21, see git log) | **P65 ✅ — the Settings UI pass, owner's "yes for all".** (1) **6 tabs** in importance order: Utilisateurs → Boutique → Imprimante → Horaires → Jeux → Maintenance — Sécurité merged into Utilisateurs (auth modes = a block in that tab; changing one asks the admin PIN *right there*, tab-level gate removed; Maintenance still PIN-gated to open, now index 5). (2) **Yellow deleted** — `accentYellow`/`accentYellowLight`/`payNowBg`/`payNowText` removed from `app_colors.dart`, all CTAs teal (order Confirmer, Payer/Valider, all save buttons, hub Commande, keypad ✓, rail/mobile tabs selection); new kit `lib/widgets/settings_shell.dart` = one header/card/button style for every section; French texts simplified (short titles: Imprimante, Utilisateurs, Boutique, Horaires, Sécurité, Postes de jeu, Tarif horaire). (3) **Icons unified**: lock = PIN/security (keypad header, PIN fields, dialog titles), schedule = time (Horaires, expense list). (4) **Amber only for real warnings**: kept MODIFIÉE badge, games timer, "admin can't be deleted", "add a user first"; Bénéfice card → green, hub Gestion → violet, dev-panel filter → teal. Bonus: English leak batch 9 missed in `expense_tracking.dart` (`Title/Amount/Cancel/Add/Added:/Delete` → French). 5 new tests (`test/batch11_settings_ui_test.dart`: yellow source-scan, amber-restricted-to-4-files source-scan, 6-tab order, Maintenance gate, security-change gate) → **108/108**, analyze **146** infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 12 | (commit of 2026-10-21, see git log) | **P66 ✅ — the Horaires hours setter.** The Material clock dial (drag a little hand around a circle) is gone: the two hours are **plain dropdown lists of whole hours** (00:00 … 23:00) — owner: "just a simple timer where u can scroll to chose time… no need for 8.30 since we use those times just to calculate the reset time". Same prefs keys (`biz_open_h`/`biz_close_h`, minutes = 0); old 09:30 → rounded to 09:00 on load; junk values fall back to 08:00/20:00. Teal dressing (owner: "make the stter fit the design of the app with teal colrs and evry thing"): chosen hour teal bold + teal ✓, teal chevron/schedule icon, teal focus border, white menu with rLg corners. 2 new tests (`test/batch12_hours_list_test.dart`) → **110/110**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 13 | (commit of 2026-10-22, see git log) | **P67 ✅ — ghost count in "Majoration des Prix".** The button said "2 Produits" while nothing existed/selected: the surge list stores product **IDs** and deleting a product left its dead ID forever (the selection dialog only lists living products → zero checks, count 2). Money was never wrong (deleted product can't be ordered, ObjectBox never reuses IDs) — only the count lied and ghosts rode along. Fix: `_pruneDeletedProducts()` on load **and** save keeps only IDs of existing products and persists the cleaned list (switch + amount untouched). 2 new tests (`test/batch13_surge_cleanup_test.dart`) → **112/112**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
+| Batch 14 | (commit of 2026-10-22, see git log) | **P68 ✅ — the sidebar shell.** The "Bienvenue" card hub is gone: the app **boots straight into Commande** inside `AppShell` (`lib/screens/app_shell.dart`) — a 104px teal sidebar at tablet width (top tab row under 600px). Sections (Commande/Historique/Jeux/Tableau de bord/Gestion) switch by **local state inside the shell, NOT router navigation** — every pushed flow is byte-identical (P56 untouched): Histoire → Modifier pushes `/order` with back arrow, receipt button pushes `/history`, ⚙ gear (sidebar bottom) and the dev keypad push `/settings`/`/dev-panel` full-screen. Kept as before: admin PIN on Tableau de bord (wrong → refusal snackbar, no switch), 5-taps on the sidebar **logo** → keypad 9999 → dev panel, activation gate + session-mode picker at boot, show-games pref (Jeux hidden/shown in the sidebar; if hidden while selected → falls back to Commande). Screens gained `showBackButton` (default true; shell passes false) and the order screen's post-save pop is conditional (embedded can never pop the shell). Deleted: `navigation_hub_screen.dart`, `HubSection` enum + hub providers (kept `showGamesProvider`, new `activationGateProvider` for the boot check). Fixed along the way: `UserSelectionDialog` ListTile-in-DecoratedBox framework assertion (now its own transparent `Material`). 7 new tests (`test/batch14_sidebar_test.dart`) → **119/119**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Earlier (pre-batch, security/DB) | per Decisions log in PROBLEMS.md | P01 ⚠️ keep · P02 ✅ · P03 ✅ (dev panel PIN 9999) · P04 ✅ (PIN-gated maintenance) · P05 ⚠️ by design · P06 ✅ · P07 ✅ (desktop DB in %LOCALAPPDATA%) · P08 ✅ fail-closed activation · P09 ⚠️ · P10 ⚠️ (owner must back up debug.keystore) · P11 ❌ not a problem · P12 ✅ transactions · P59 ✅ category dropdown crash |
 
 ## 4. What's NEXT (in order)
@@ -172,6 +173,16 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    "2 Produits" forever), **"1 Produits"** when only one survivor is
    checked → open "Choisir Produits" → only living products, checked
    boxes match the count.
+   **Batch 14 (P68 sidebar) quick check:** open the app → it must land
+   **directly on Commande** (no "Bienvenue" page) with the teal sidebar
+   on the left → tap items and confirm the sections switch in place
+   (Historique, Gestion, Tableau de bord with the PIN 0000, Commande
+   again) → build a cart, hop to Historique and back → **the cart must
+   still be there** → the ⚙ gear at the sidebar bottom opens Paramètres
+   full-screen (back arrow returns to the shell) → tap the sidebar logo
+   **5 times fast** → keypad → 9999 → dev panel opens → user chip at the
+   bottom switches user ("Connecté en tant que : X"). On a phone-width
+   window (<600px) the sidebar becomes a top tab row.
 2. **After the owner's UI/UX session: build a fresh APK** (recipe §6) — the
    current `Documents\Easify-v3.0.0.apk` predates his UI changes and stays
    only as the interim build. He installs the fresh one on a tablet that

@@ -11,7 +11,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/management_screen.dart';
 import 'screens/settings_screen.dart';
 import 'screens/dev_panel_screen.dart';
-import 'screens/navigation_hub_screen.dart';
+import 'screens/app_shell.dart';
 
 // ─── Route paths ─────────────────────────────────────────────────────────────
 class AppRoutes {
@@ -74,10 +74,11 @@ GoRouter createAppRouter() {
       ),
     ),
     routes: [
-      // Navigation Hub – the default home screen
+      // P68: the app boots straight into Commande — the shell's sidebar
+      // switches sections in place (the old welcome hub is gone).
       GoRoute(
         path: AppRoutes.home,
-        builder: (context, state) => const NavigationHubScreen(),
+        builder: (context, state) => const AppShell(),
       ),
 
       // Section routes

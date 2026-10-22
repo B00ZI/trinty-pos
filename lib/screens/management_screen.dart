@@ -24,7 +24,9 @@ import 'package:Easify/theme/app_spacing.dart';
 import 'package:Easify/theme/app_radius.dart';
 
 class ManagementScreen extends ConsumerStatefulWidget {
-  const ManagementScreen({super.key});
+  // P68: false when embedded in AppShell; true (default) when pushed.
+  final bool showBackButton;
+  const ManagementScreen({super.key, this.showBackButton = true});
 
   @override
   ConsumerState<ManagementScreen> createState() => _ManagementScreenState();
@@ -344,11 +346,12 @@ class _ManagementScreenState extends ConsumerState<ManagementScreen> {
                     height: 48,
                     child: Row(
                       children: [
-                        IconButton(
-                          icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
-                          color: AppColors.ink0,
-                          onPressed: () => context.pop(),
-                        ),
+                        if (widget.showBackButton)
+                          IconButton(
+                            icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                            color: AppColors.ink0,
+                            onPressed: () => context.pop(),
+                          ),
                         // Tabs centered
                         Expanded(
                           child: Row(

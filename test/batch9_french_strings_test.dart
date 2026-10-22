@@ -97,7 +97,8 @@ void main() {
     expect(expenses, contains('Remplissez les deux champs'));
     expect(expenses, contains('Montant invalide'));
 
-    final hub = File('lib/screens/navigation_hub_screen.dart').readAsStringSync();
+    // P68: the shell owns the dashboard PIN gate now (the hub is gone).
+    final hub = File('lib/screens/app_shell.dart').readAsStringSync();
     expect(hub, contains('Accès au tableau de bord restreint'));
 
     final printer = File('lib/service/printer_helper.dart').readAsStringSync();

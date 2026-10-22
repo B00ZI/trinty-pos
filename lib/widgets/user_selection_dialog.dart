@@ -153,24 +153,30 @@ class _UserSelectionDialogState extends State<UserSelectionDialog>
                     borderRadius: AppRadius.rMd,
                     border: Border.all(color: AppColors.surface3),
                   ),
-                  child: ListTile(
-                    dense: isShort,
-                    leading: CircleAvatar(
-                      radius: isShort ? 16 : 20,
-                      backgroundColor: AppColors.primary,
-                      child: Text(
-                        user.name[0].toUpperCase(),
-                        style: const TextStyle(color: AppColors.surface0),
+                  // P68: the ListTile needs its own Material — inside a
+                  // decorated Container its ink splash was invisible
+                  // (framework assertion in widget tests).
+                  child: Material(
+                    type: MaterialType.transparency,
+                    child: ListTile(
+                      dense: isShort,
+                      leading: CircleAvatar(
+                        radius: isShort ? 16 : 20,
+                        backgroundColor: AppColors.primary,
+                        child: Text(
+                          user.name[0].toUpperCase(),
+                          style: const TextStyle(color: AppColors.surface0),
+                        ),
                       ),
-                    ),
-                    title: Text(
-                      user.name,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.ink0,
+                      title: Text(
+                        user.name,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w500,
+                          color: AppColors.ink0,
+                        ),
                       ),
+                      onTap: () => setState(() => _selectedUser = user),
                     ),
-                    onTap: () => setState(() => _selectedUser = user),
                   ),
                 );
               },
