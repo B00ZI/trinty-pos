@@ -1000,12 +1000,35 @@ class _SurgePriceSettingsSectionState extends ConsumerState<SurgePriceSettingsSe
   }
 
   void _loadConfig() {
-    final configs = ref.read(objectBoxProvider).storeConfigBox.getAll();
+    final box = ref.read(objectBoxProvider);
+    final configs = box.storeConfigBox.getAll();
     if (configs.isNotEmpty) {
       _currentConfig = configs.first;
       _isSurgeEnabled = _currentConfig?.isSurgePriceEnabled ?? false;
       _amountController.text = _currentConfig?.surgePriceAmount.toString() ?? '0.0';
       _selectedProductIds = List<int>.from(_currentConfig?.surgeProductIds ?? []);
+      // P67: the list stores product IDs — deleting a product used to
+      // leave its dead ID behind forever, so the button lied ("2 Produits"
+      // while nothing exists / is checked). Drop every ID whose product
+      // is gone and persist the cleaned list so the count is the truth.
+      _pruneDeletedProducts();
+    }
+  }
+
+  /// P67 — keep only IDs of products that still exist (owner's report:
+  /// "it says 2 products even tho none is selected … keeps counting old
+  /// products i already deleted"). Dead IDs never matched a live order,
+  /// but they made the count lie; now they die with their product.
+  void _pruneDeletedProducts() {
+    final liveIds =
+        ref.read(objectBoxProvider).productBox.getAll().map((p) => p.id).toSet();
+    final cleaned = _selectedProductIds.where(liveIds.contains).toList(growable: false);
+    if (cleaned.length == _selectedProductIds.length) return;
+    _selectedProductIds = List<int>.from(cleaned);
+    final config = _currentConfig;
+    if (config != null) {
+      config.surgeProductIds = _selectedProductIds;
+      ref.read(objectBoxProvider).storeConfigBox.put(config);
     }
   }
 
@@ -1019,6 +1042,9 @@ class _SurgePriceSettingsSectionState extends ConsumerState<SurgePriceSettingsSe
       );
       return;
     }
+    // P67: a product deleted while this screen was open must not be
+    // written back either.
+    _pruneDeletedProducts();
     final config = _currentConfig ?? StoreConfig();
     config.isSurgePriceEnabled = _isSurgeEnabled;
     config.surgePriceAmount = amount;

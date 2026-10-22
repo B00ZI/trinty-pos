@@ -79,10 +79,11 @@ workflow rules, environment commands, what's done, what's next.
   test/batch5_auth_and_errors_test.dart test/batch6_platform_and_live_test.dart
   test/batch7_categories_test.dart test/batch8_dashboard_trend_test.dart
   test/batch9_french_strings_test.dart test/batch10_dialog_controllers_test.dart
-  test/batch11_settings_ui_test.dart test/batch12_hours_list_test.dart`) —
+  test/batch11_settings_ui_test.dart test/batch12_hours_list_test.dart
+  test/batch13_surge_cleanup_test.dart`) —
   bare `flutter test` hung once, and there is no `test/objectbox_test.dart`
   (`test/widget_test.dart` was deleted in batch 6 — broken template). Baseline:
-  **110/110 pass**.
+  **112/112 pass**.
 - Real-store tests need `objectbox.dll` on PATH:
   add `;C:\Users\HP\Documents\bozi\trinty-pos-2.0.0.2\build\windows\x64\runner\Debug`
   to `$env:Path` before `flutter test`; without it the batch3 store group **skips
@@ -122,6 +123,7 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
 | Batch 10 | (commit of 2026-10-21, see git log) | **P64 ✅ — the owner's red screen after adding a user.** Cause: dialog closures created their TextEditingControllers outside the dialog and disposed them right after `await showDialog` — the dialog is still on screen (closing animation) and its fields rebuilt with dead controllers → "A TextEditingController was used after being disposed". Fix: the 3 dialogs (`_AddUserDialog`, `_ChangePinDialog` in settings_screen.dart, `_LabelInputDialog` in games_settings_section.dart) are real widgets now — they own their controllers, free them in their own `dispose()` (after leaving the screen), and carry their values out through the pop. The games hourly-rate field holds ONE controller for the section's life (was: a fresh undisposed one per rebuild). 3 new tests (`test/batch10_dialog_controllers_test.dart`) drive the real flows on a real store (add user, change PIN, add game post — through the admin keypad). 3 new tests → **103/103**, analyze 155 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 11 | (commit of 2026-10-21, see git log) | **P65 ✅ — the Settings UI pass, owner's "yes for all".** (1) **6 tabs** in importance order: Utilisateurs → Boutique → Imprimante → Horaires → Jeux → Maintenance — Sécurité merged into Utilisateurs (auth modes = a block in that tab; changing one asks the admin PIN *right there*, tab-level gate removed; Maintenance still PIN-gated to open, now index 5). (2) **Yellow deleted** — `accentYellow`/`accentYellowLight`/`payNowBg`/`payNowText` removed from `app_colors.dart`, all CTAs teal (order Confirmer, Payer/Valider, all save buttons, hub Commande, keypad ✓, rail/mobile tabs selection); new kit `lib/widgets/settings_shell.dart` = one header/card/button style for every section; French texts simplified (short titles: Imprimante, Utilisateurs, Boutique, Horaires, Sécurité, Postes de jeu, Tarif horaire). (3) **Icons unified**: lock = PIN/security (keypad header, PIN fields, dialog titles), schedule = time (Horaires, expense list). (4) **Amber only for real warnings**: kept MODIFIÉE badge, games timer, "admin can't be deleted", "add a user first"; Bénéfice card → green, hub Gestion → violet, dev-panel filter → teal. Bonus: English leak batch 9 missed in `expense_tracking.dart` (`Title/Amount/Cancel/Add/Added:/Delete` → French). 5 new tests (`test/batch11_settings_ui_test.dart`: yellow source-scan, amber-restricted-to-4-files source-scan, 6-tab order, Maintenance gate, security-change gate) → **108/108**, analyze **146** infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 12 | (commit of 2026-10-21, see git log) | **P66 ✅ — the Horaires hours setter.** The Material clock dial (drag a little hand around a circle) is gone: the two hours are **plain dropdown lists of whole hours** (00:00 … 23:00) — owner: "just a simple timer where u can scroll to chose time… no need for 8.30 since we use those times just to calculate the reset time". Same prefs keys (`biz_open_h`/`biz_close_h`, minutes = 0); old 09:30 → rounded to 09:00 on load; junk values fall back to 08:00/20:00. Teal dressing (owner: "make the stter fit the design of the app with teal colrs and evry thing"): chosen hour teal bold + teal ✓, teal chevron/schedule icon, teal focus border, white menu with rLg corners. 2 new tests (`test/batch12_hours_list_test.dart`) → **110/110**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
+| Batch 13 | (commit of 2026-10-22, see git log) | **P67 ✅ — ghost count in "Majoration des Prix".** The button said "2 Produits" while nothing existed/selected: the surge list stores product **IDs** and deleting a product left its dead ID forever (the selection dialog only lists living products → zero checks, count 2). Money was never wrong (deleted product can't be ordered, ObjectBox never reuses IDs) — only the count lied and ghosts rode along. Fix: `_pruneDeletedProducts()` on load **and** save keeps only IDs of existing products and persists the cleaned list (switch + amount untouched). 2 new tests (`test/batch13_surge_cleanup_test.dart`) → **112/112**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Earlier (pre-batch, security/DB) | per Decisions log in PROBLEMS.md | P01 ⚠️ keep · P02 ✅ · P03 ✅ (dev panel PIN 9999) · P04 ✅ (PIN-gated maintenance) · P05 ⚠️ by design · P06 ✅ · P07 ✅ (desktop DB in %LOCALAPPDATA%) · P08 ✅ fail-closed activation · P09 ⚠️ · P10 ⚠️ (owner must back up debug.keystore) · P11 ❌ not a problem · P12 ✅ transactions · P59 ✅ category dropdown crash |
 
 ## 4. What's NEXT (in order)
@@ -164,6 +166,12 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    clear gap under the two mode radios (divider + 20 px), 24 px between
    the fields, label as a 17 px title, taller touch target, list up to
    560 px tall — finger-scroll on tablets works automatically.
+   **Batch 13 (P67 ghost count) quick check:** Paramètres → Boutique →
+   "Majoration des Prix" → the button must show the truth: **"Choisir
+   Produits"** if every selected product was deleted (it used to say
+   "2 Produits" forever), **"1 Produits"** when only one survivor is
+   checked → open "Choisir Produits" → only living products, checked
+   boxes match the count.
 2. **After the owner's UI/UX session: build a fresh APK** (recipe §6) — the
    current `Documents\Easify-v3.0.0.apk` predates his UI changes and stays
    only as the interim build. He installs the fresh one on a tablet that
