@@ -31,6 +31,12 @@ void main() {
 
   testWidgets('P66: choosing 07:00 from the list moves the reset time',
       (tester) async {
+    // Real tablet size — the P66c spacing + big labels would push the
+    // open hours list past the default 800x600 test window.
+    tester.view.physicalSize = const Size(1280, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+
     SharedPreferences.setMockInitialValues({
       'biz_day_mode': 'hours',
       'biz_open_h': 8,

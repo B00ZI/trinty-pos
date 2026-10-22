@@ -154,7 +154,11 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
                 onTap: () => setState(() => _basedOnHours = true),
               ),
               if (_basedOnHours) ...[
+                // P66c (owner): breathe — the fields must not touch the
+                // radio rows, and the labels read like small titles.
+                const SizedBox(height: 16),
                 const Divider(),
+                const SizedBox(height: 20),
                 // P66: two plain hour dropdowns (no clock widget).
                 _HourField(
                   label: 'Heure d\'ouverture',
@@ -162,14 +166,14 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
                   hourLabel: _hourLabel,
                   onChanged: (h) => setState(() => _openHour = h),
                 ),
-                SizedBox(height: isMobile ? 12 : 16),
+                const SizedBox(height: 24),
                 _HourField(
                   label: 'Heure de fermeture',
                   value: _closeHour,
                   hourLabel: _hourLabel,
                   onChanged: (h) => setState(() => _closeHour = h),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 20),
                 Container(
                   width: double.infinity,
                   padding: EdgeInsets.all(isMobile ? 12 : 16),
@@ -198,13 +202,13 @@ class _BusinessDaySettingsWidgetState extends State<BusinessDaySettingsWidget> {
                     ],
                   ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 const Text(
                   'À régler une seule fois.',
                   style: TextStyle(color: AppColors.ink3, fontStyle: FontStyle.italic),
                 ),
               ],
-              SizedBox(height: isMobile ? 20 : 32),
+              SizedBox(height: isMobile ? 24 : 40),
               PrimaryActionButton(
                 onPressed: _saveConfig,
                 icon: Icons.save,
@@ -243,18 +247,37 @@ class _HourField extends StatelessWidget {
       // wears the app's main colour like every other active element.
       style: const TextStyle(
         color: AppColors.primary,
-        fontSize: 16,
-        fontWeight: FontWeight.w600,
+        fontSize: 20,
+        fontWeight: FontWeight.w700,
       ),
       icon: const Icon(Icons.keyboard_arrow_down_rounded,
           color: AppColors.primary),
       dropdownColor: AppColors.surface0,
       borderRadius: AppRadius.rLg,
-      menuMaxHeight: 320,
+      // P66c: no small fixed menu height — the list may use the whole
+      // screen, so on a tablet a finger scrolls through all 24 hours in
+      // one or two swipes instead of ten (touch scroll works by itself,
+      // DropdownButtonFormField's menu is a normal scrollable list).
+      menuMaxHeight: 560,
       decoration: InputDecoration(
         labelText: label,
-        labelStyle: const TextStyle(color: AppColors.ink2, fontSize: 14),
-        prefixIcon: const Icon(Icons.schedule, color: AppColors.primary),
+        // P66c (owner): "make the title of the input begger" — the label
+        // reads like a small section title, floated above the value.
+        labelStyle: const TextStyle(
+          color: AppColors.ink1,
+          fontSize: 17,
+          fontWeight: FontWeight.w600,
+        ),
+        floatingLabelStyle: const TextStyle(
+          color: AppColors.primary,
+          fontSize: 17,
+          fontWeight: FontWeight.w700,
+        ),
+        prefixIcon: const Icon(Icons.schedule, color: AppColors.primary, size: 26),
+        prefixIconConstraints: const BoxConstraints(minWidth: 52),
+        // P66c: one clear touch target, well separated from its label.
+        contentPadding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 22),
         filled: true,
         fillColor: AppColors.surface1,
         border: OutlineInputBorder(

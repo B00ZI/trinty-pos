@@ -160,7 +160,10 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    "Basé sur mes horaires" → tap "Heure d'ouverture" → **no clock dial**,
    just a list 00:00…23:00 → pick 07:00 (teal + ✓) → the blue line under
    it updates ("Votre journée démarre à 01h30") → "Enregistrer les
-   horaires" → reopen → still 07:00.
+   horaires" → reopen → still 07:00. Polish round 2 (owner's feedback):
+   clear gap under the two mode radios (divider + 20 px), 24 px between
+   the fields, label as a 17 px title, taller touch target, list up to
+   560 px tall — finger-scroll on tablets works automatically.
 2. **After the owner's UI/UX session: build a fresh APK** (recipe §6) — the
    current `Documents\Easify-v3.0.0.apk` predates his UI changes and stays
    only as the interim build. He installs the fresh one on a tablet that
