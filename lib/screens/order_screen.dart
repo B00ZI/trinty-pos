@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:reorderable_grid_view/reorderable_grid_view.dart';
 import '../models/order.dart' as order_model;
+import '../models/category.dart';
 import '../models/product.dart';
 import '../models/app_user.dart';
 import '../models/store_config.dart';
@@ -13,7 +15,6 @@ import '../service/printer_helper.dart';
 import '../service/auth_service.dart';
 import '../service/pricing_service.dart';
 import '../widgets/product_card.dart';
-import '../widgets/category_card.dart';
 import '../widgets/payment_dialog.dart';
 import '../widgets/user_selection_dialog.dart';
 import '../providers/order_provider.dart';
@@ -51,6 +52,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   // P35: while a confirm/print action runs, both action buttons are dead —
   // a double-tap used to create an empty order and parallel printer links.
   bool _isHandlingAction = false;
+  // Batch 15: name filter typed in the Commande search field (applies to
+  // the current view — all products or the selected category).
+  String _searchQuery = '';
 
   late AnimationController _shakeController;
   int? _shakingCartIndex;
@@ -224,15 +228,17 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         final cartWidth = constraints.maxWidth < 500
             ? (constraints.maxWidth * 0.45).clamp(200.0, 340.0)
             : 340.0;
+        // Batch 15 (owner): the cart moved from the left edge to the
+        // right — pick products first, the summary waits at the end
+        // like a checkout counter.
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Expanded(child: _buildProductArea(cartState)),
+            Container(width: 1, color: AppColors.surface3),
             SizedBox(
               width: cartWidth,
-              child: _buildCartPanel(cartState),
-            ),
-            Expanded(
-              child: _buildProductArea(cartState),
+              child: _buildCartPanel(cartState, isDrawer: false),
             ),
           ],
         );
@@ -245,7 +251,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxCartHeight = (constraints.maxHeight * 0.45).clamp(120.0, 320.0);
-        final cartHeight = lines.isEmpty ? 72.0 : maxCartHeight;
+        // 84px when empty: handle (18) + header (60) + a little air —
+        // the old 72px clipped the header by 6px on phones.
+        final cartHeight = lines.isEmpty ? 84.0 : maxCartHeight;
         return Column(
           children: [
             Expanded(
@@ -255,7 +263,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
               duration: const Duration(milliseconds: 250),
               curve: Curves.easeOut,
               height: cartHeight,
-              child: _buildCartPanel(cartState),
+              // Phone: still a bottom sheet (no width for a right rail).
+              child: _buildCartPanel(cartState, isDrawer: true),
             ),
           ],
         );
@@ -283,37 +292,181 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
               ),
             ),
           ),
-          Expanded(child: _buildProductGrid(categoryFilter: 'Extra')),
+          // No search in extras mode: only the Extra category is relevant
+          // and hiding extras behind a typed word would confuse.
+          Expanded(
+              child: _buildProductGrid(
+                  categoryFilter: 'Extra', applySearch: false)),
         ],
       );
     }
 
-    if (cartState.categoryFilter != null) {
-      return Column(
+    // Batch 15 (owner, 2026-10-22): the category drill-down is gone —
+    // pills filter at the top, the product grid is always below.
+    return Column(
+      children: [
+        _buildFilterBar(),
+        Expanded(child: _buildProductGrid(categoryFilter: cartState.categoryFilter)),
+      ],
+    );
+  }
+
+  /// The filter bar: horizontally scrollable pills ("Tous" first, then
+  /// every category with its round image) + the search field on the right.
+  Widget _buildFilterBar() {
+    final categories = (ref.watch(categoriesStreamProvider).valueOrNull ??
+            const <Category>[])
+        .toList()
+      ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+    final selected = ref.watch(cartProvider.select((s) => s.categoryFilter));
+
+    return Container(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.space4, vertical: AppSpacing.space2),
+      decoration: const BoxDecoration(
+        color: AppColors.surface0,
+        border: Border(bottom: BorderSide(color: AppColors.surface3)),
+      ),
+      child: Row(
         children: [
-          _buildBreadcrumbBar(
-            icon: Icons.grid_view_rounded,
-            iconColor: AppColors.ink3,
-            label: cartState.categoryFilter!,
-            action: TextButton.icon(
-              onPressed: () =>
-                  ref.read(cartProvider.notifier).setCategoryFilter(null),
-              icon: const Icon(Icons.arrow_back_rounded, size: 16),
-              label: const Text('Catégories'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.ink3,
-                textStyle: const TextStyle(fontWeight: FontWeight.w600),
+          Expanded(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _buildFilterPill(
+                    label: 'Tous',
+                    selected: selected == null,
+                    leading: Icon(
+                      Icons.apps_rounded,
+                      size: 18,
+                      color:
+                          selected == null ? AppColors.surface0 : AppColors.ink3,
+                    ),
+                    onTap: () =>
+                        ref.read(cartProvider.notifier).setCategoryFilter(null),
+                  ),
+                  for (final cat in categories)
+                    _buildFilterPill(
+                      label: cat.name,
+                      selected: selected == cat.name,
+                      leading:
+                          _buildCatAvatar(cat.imageUrl, selected == cat.name),
+                      onTap: () => ref
+                          .read(cartProvider.notifier)
+                          .setCategoryFilter(cat.name),
+                    ),
+                ],
               ),
             ),
           ),
-          Expanded(
-              child:
-                  _buildProductGrid(categoryFilter: cartState.categoryFilter)),
+          const SizedBox(width: AppSpacing.space3),
+          _buildSearchField(),
         ],
-      );
-    }
+      ),
+    );
+  }
 
-    return _buildCategoryGrid();
+  /// One filter pill: round category image (or fallback icon) + name.
+  /// Selected = teal fill with white content, quiet white otherwise.
+  Widget _buildFilterPill({
+    required String label,
+    required bool selected,
+    required Widget leading,
+    required VoidCallback onTap,
+  }) {
+    return Tooltip(
+      message: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: AppRadius.rFull,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          margin: const EdgeInsets.only(right: AppSpacing.space2),
+          padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.space3, vertical: AppSpacing.space1),
+          decoration: BoxDecoration(
+            color: selected ? AppColors.primary : AppColors.surface0,
+            borderRadius: AppRadius.rFull,
+            border: Border.all(
+                color: selected ? AppColors.primary : AppColors.surface3),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              leading,
+              const SizedBox(width: 6),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: selected ? AppColors.surface0 : AppColors.ink2,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  ///22px round category thumbnail; a missing/broken image falls back to
+  /// the category icon (never a red error box in the cashier's face).
+  Widget _buildCatAvatar(String? imageUrl, bool selected) {
+    final fallback = Icon(
+      Icons.category_rounded,
+      size: 18,
+      color: selected ? AppColors.surface0 : AppColors.ink4,
+    );
+    if (imageUrl == null || imageUrl.isEmpty) return fallback;
+    return ClipOval(
+      child: Image.file(
+        File(imageUrl),
+        width: 22,
+        height: 22,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
+    );
+  }
+
+  Widget _buildSearchField() {
+    return SizedBox(
+      width: 220,
+      child: TextField(
+        key: const Key('order-search-field'),
+        onChanged: (value) => setState(() => _searchQuery = value),
+        style: const TextStyle(fontSize: 13, color: AppColors.ink0),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: 'Rechercher un produit…',
+          hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink4),
+          prefixIcon: const Icon(Icons.search_rounded,
+              size: 18, color: AppColors.ink4),
+          suffixIcon: _searchQuery.isEmpty
+              ? null
+              : IconButton(
+                  icon: const Icon(Icons.close_rounded,
+                      size: 16, color: AppColors.ink3),
+                  tooltip: 'Effacer',
+                  onPressed: () => setState(() => _searchQuery = ''),
+                ),
+          filled: true,
+          fillColor: AppColors.surface2,
+          contentPadding:
+              const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+          border: OutlineInputBorder(
+            borderRadius: AppRadius.rMd,
+            borderSide: BorderSide.none,
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: AppRadius.rMd,
+            borderSide: const BorderSide(color: AppColors.primary),
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildBreadcrumbBar({
@@ -350,8 +503,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  Widget _buildProductGrid({String? categoryFilter}) {
+  Widget _buildProductGrid({String? categoryFilter, bool applySearch = true}) {
     final productsAsync = ref.watch(productsStreamProvider);
+    final query = _searchQuery.trim().toLowerCase();
 
     return productsAsync.when(
       loading: () => const Center(
@@ -359,32 +513,87 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       ),
       error: (err, _) => _buildErrorState('$err'),
       data: (allProducts) {
-        final products = allProducts
-            .where((p) => p.category == categoryFilter)
-            .toList()
-          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+        var products = allProducts
+            .where((p) => categoryFilter == null || p.category == categoryFilter)
+            .toList();
+
+        // Batch 15: name filter from the search field.
+        if (applySearch && query.isNotEmpty) {
+          products =
+              products.where((p) => p.name.toLowerCase().contains(query)).toList();
+        }
+
+        if (categoryFilter == null) {
+          // "Tous" view: group by category order, then the order inside
+          // each category (displayOrder alone collides across categories).
+          final categories =
+              ref.watch(categoriesStreamProvider).valueOrNull ?? const [];
+          final catOrder = <String, int>{
+            for (var i = 0; i < categories.length; i++) categories[i].name: i,
+          };
+          products.sort((a, b) {
+            final ca = catOrder[a.category] ?? 9999;
+            final cb = catOrder[b.category] ?? 9999;
+            if (ca != cb) return ca.compareTo(cb);
+            return a.displayOrder.compareTo(b.displayOrder);
+          });
+        } else {
+          products.sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+        }
 
         if (products.isEmpty) {
           return _buildEmptyState(
             icon: Icons.inventory_2_outlined,
-            message: 'Aucun produit dans cette catégorie',
+            message: query.isNotEmpty
+                ? 'Aucun produit trouvé pour « $_searchQuery »'
+                : categoryFilter == null
+                    ? 'Aucun produit.\nAjoutez-en dans Gestion.'
+                    : 'Aucun produit dans cette catégorie',
           );
         }
+
+        // Drag-to-reorder stays a single-category action: displayOrder is
+        // per-category, so reordering the "Tous" (or a searched) view
+        // would write nonsense across categories. Extras mode passes
+        // applySearch: false and stays reorderable, like before.
+        final canReorder =
+            categoryFilter != null && (!applySearch || query.isEmpty);
 
         return LayoutBuilder(
           builder: (context, constraints) {
             int crossAxisCount = (constraints.maxWidth / 140).floor();
             if (crossAxisCount < 1) crossAxisCount = 1;
 
+            final gridDelegate = SliverGridDelegateWithFixedCrossAxisCount(
+              crossAxisCount: crossAxisCount,
+              childAspectRatio: 0.65,
+              crossAxisSpacing: AppSpacing.space4,
+              mainAxisSpacing: AppSpacing.space4,
+            );
+            const gridPadding = EdgeInsets.all(AppSpacing.space4);
+
+            if (!canReorder) {
+              return GridView.builder(
+                padding: gridPadding,
+                itemCount: products.length,
+                gridDelegate: gridDelegate,
+                itemBuilder: (context, index) {
+                  final product = products[index];
+                  return ProductCard(
+                    key: ValueKey(product.id),
+                    title: product.name,
+                    price: product.price,
+                    imageUrl: product.imageUrl ?? '',
+                    onAdd: () => _addToCart(product),
+                  );
+                },
+              );
+            }
+
             return ReorderableGridView.builder(
-              padding: const EdgeInsets.all(AppSpacing.space3),
+              padding: gridPadding,
               itemCount: products.length,
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                childAspectRatio: 0.65,
-                crossAxisSpacing: AppSpacing.space4,
-                mainAxisSpacing: AppSpacing.space4,
-              ),
+              gridDelegate: gridDelegate,
               onReorder: (oldIndex, newIndex) {
                 final p = products.removeAt(oldIndex);
                 products.insert(newIndex, p);
@@ -410,67 +619,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  Widget _buildCategoryGrid() {
-    final categoriesAsync = ref.watch(categoriesStreamProvider);
-
-    return categoriesAsync.when(
-      loading: () => const Center(
-        child: CircularProgressIndicator(color: AppColors.primary),
-      ),
-      error: (err, _) => _buildErrorState('$err'),
-      data: (allCategories) {
-        final categories = allCategories.toList()
-          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
-
-        if (categories.isEmpty) {
-          return _buildEmptyState(
-            icon: Icons.category_outlined,
-            message:
-                'Aucune catégorie trouvée.\nAjoutez-en dans les Produits.',
-          );
-        }
-
-        return LayoutBuilder(
-          builder: (context, constraints) {
-            int crossAxisCount = (constraints.maxWidth / 200).floor();
-            if (crossAxisCount < 2) crossAxisCount = 2;
-
-            return ReorderableGridView.builder(
-              padding: const EdgeInsets.all(AppSpacing.space3),
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: crossAxisCount,
-                childAspectRatio: 0.85,
-                crossAxisSpacing: AppSpacing.space4,
-                mainAxisSpacing: AppSpacing.space4,
-              ),
-              onReorder: (oldIndex, newIndex) {
-                final cat = categories.removeAt(oldIndex);
-                categories.insert(newIndex, cat);
-                for (int i = 0; i < categories.length; i++) {
-                  categories[i].displayOrder = i;
-                }
-                ref.read(categoryRepositoryProvider).putMany(categories);
-              },
-              itemCount: categories.length,
-              itemBuilder: (context, index) {
-                final cat = categories[index];
-                return CategoryCard(
-                  key: ValueKey(cat.id),
-                  title: cat.name,
-                  imageUrl: cat.imageUrl ?? '',
-                  onTap: () => ref
-                      .read(cartProvider.notifier)
-                      .setCategoryFilter(cat.name),
-                );
-              },
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Widget _buildCartPanel(CartState cartState) {
+  Widget _buildCartPanel(CartState cartState, {required bool isDrawer}) {
     final config = ref.watch(storeConfigProvider);
     final printerConfigs =
         ref.watch(printerConfigStreamProvider).valueOrNull ?? [];
@@ -479,25 +628,35 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     final lines = cartState.lines;
     final grandTotal = cartState.grandTotal(config);
 
+    // Batch 15 (owner): white panel, gray small cards, teal accents —
+    // the old dark-teal wall is gone. Rounded top + handle only when it
+    // really is a bottom drawer (phone); the side panel is flat.
     return Container(
-      decoration: const BoxDecoration(
-        color: AppColors.cartBg,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      key: const Key('cart-panel'),
+      decoration: BoxDecoration(
+        color: AppColors.surface0,
+        borderRadius: isDrawer
+            ? const BorderRadius.vertical(top: Radius.circular(20))
+            : null,
+        border: isDrawer
+            ? null
+            : const Border(left: BorderSide(color: AppColors.surface3)),
       ),
       child: Column(
         children: [
-          // Handle bar
-          Center(
-            child: Container(
-              margin: const EdgeInsets.only(top: 10, bottom: 4),
-              width: 36,
-              height: 4,
-              decoration: BoxDecoration(
-                color: AppColors.cartMuted.withAlpha(102),
-                borderRadius: BorderRadius.circular(2),
+          // Handle bar (drawer only)
+          if (isDrawer)
+            Center(
+              child: Container(
+                margin: const EdgeInsets.only(top: 10, bottom: 4),
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: AppColors.surface3,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
             ),
-          ),
 
           // Cart Header
           Padding(
@@ -508,55 +667,63 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
-                    color: AppColors.cartSurface,
+                    color: AppColors.surface2,
                     borderRadius: AppRadius.rMd,
                   ),
                   child: const Icon(Icons.receipt_long_rounded,
-                      size: 20, color: AppColors.cartAccent),
+                      size: 20, color: AppColors.primary),
                 ),
                 const SizedBox(width: AppSpacing.space3),
-                Text(
-                  lines.isEmpty
-                      ? 'Panier vide'
-                      : '${lines.length} article${lines.length > 1 ? 's' : ''}',
-                  style: const TextStyle(
-                    color: AppColors.cartText,
-                    fontWeight: FontWeight.w700,
-                    fontSize: 14,
+                Flexible(
+                  child: Text(
+                    lines.isEmpty
+                        ? 'Panier vide'
+                        : '${lines.length} article${lines.length > 1 ? 's' : ''}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: AppColors.ink0,
+                      fontWeight: FontWeight.w700,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
                 const Spacer(),
                 if (lines.isNotEmpty)
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${grandTotal.toStringAsFixed(2)} DH',
-                        style: const TextStyle(
-                          color: AppColors.cartText,
-                          fontWeight: FontWeight.w800,
-                          fontSize: 20,
-                          letterSpacing: -0.3,
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Text(
+                          '${grandTotal.toStringAsFixed(2)} DH',
+                          style: const TextStyle(
+                            color: AppColors.ink0,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
+                            letterSpacing: -0.3,
+                          ),
                         ),
-                      ),
-                      const Text(
-                        'Total',
-                        style: TextStyle(
-                          color: AppColors.cartMuted,
-                          fontSize: 10,
-                          fontWeight: FontWeight.w500,
+                        const Text(
+                          'Total',
+                          style: TextStyle(
+                            color: AppColors.ink3,
+                            fontSize: 10,
+                            fontWeight: FontWeight.w500,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
               ],
             ),
           ),
 
           if (lines.isNotEmpty) ...[
-            Divider(
+            const Divider(
               height: 1,
-              color: AppColors.cartMuted.withAlpha(38),
+              color: AppColors.surface3,
             ),
 
             // Items list
@@ -573,8 +740,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
 
             // Action buttons
             _buildCartActions(singleTicketMode),
-          ] else
-            Expanded(
+          ] else if (!isDrawer)
+            // Phone drawer: no room for the big empty block — the
+            // header's "Panier vide" already says it all there.
+            const Expanded(
               child: Center(
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
@@ -582,13 +751,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                     Icon(
                       Icons.shopping_cart_outlined,
                       size: 32,
-                      color: AppColors.cartMuted.withAlpha(102),
+                      color: AppColors.ink5,
                     ),
-                    const SizedBox(height: AppSpacing.space2),
-                    const Text(
+                    SizedBox(height: AppSpacing.space2),
+                    Text(
                       'Ajoutez des articles',
                       style: TextStyle(
-                        color: AppColors.cartMuted,
+                        color: AppColors.ink3,
                         fontSize: 13,
                       ),
                     ),
@@ -641,7 +810,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
             child: Container(
               margin: const EdgeInsets.symmetric(vertical: AppSpacing.space1),
               decoration: BoxDecoration(
-                color: AppColors.cartSurface,
+                color: AppColors.surface2,
                 borderRadius: AppRadius.rMd,
               ),
               child: Column(
@@ -661,7 +830,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                               Text(
                                 line.product?.name ?? 'Produit Inconnu',
                                 style: const TextStyle(
-                                  color: AppColors.cartText,
+                                  color: AppColors.ink0,
                                   fontWeight: FontWeight.w600,
                                   fontSize: 13,
                                 ),
@@ -672,7 +841,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                               Text(
                                 '${line.baseTotal(config).toStringAsFixed(2)} DH',
                                 style: const TextStyle(
-                                  color: AppColors.cartAccent,
+                                  color: AppColors.primary,
                                   fontWeight: FontWeight.w700,
                                   fontSize: 12,
                                 ),
@@ -687,13 +856,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                           child: Container(
                             padding: const EdgeInsets.all(6),
                             decoration: BoxDecoration(
-                              color: AppColors.cartAccent.withAlpha(38),
+                              color: AppColors.surface3,
                               borderRadius: AppRadius.rMd,
                             ),
                             child: const Icon(
                               Icons.add_rounded,
                               size: 16,
-                              color: AppColors.cartAccent,
+                              color: AppColors.primary,
                             ),
                           ),
                         ),
@@ -725,7 +894,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                                   height: 3,
                                   margin: const EdgeInsets.only(right: AppSpacing.space2),
                                   decoration: const BoxDecoration(
-                                    color: AppColors.cartMuted,
+                                    color: AppColors.ink4,
                                     shape: BoxShape.circle,
                                   ),
                                 ),
@@ -733,7 +902,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                                   '${entry.name}${qty > 1 ? " ×$qty" : ""}',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.cartMuted,
+                                    color: AppColors.ink3,
                                   ),
                                 ),
                                 const Spacer(),
@@ -741,7 +910,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                                   '${(entry.price * qty).toStringAsFixed(2)} DH',
                                   style: const TextStyle(
                                     fontSize: 11,
-                                    color: AppColors.cartMuted,
+                                    color: AppColors.ink3,
                                   ),
                                 ),
                                 if (linked != null) ...[
@@ -777,14 +946,14 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                           const Text(
                             'Total ',
                             style: TextStyle(
-                                fontSize: 11, color: AppColors.cartMuted),
+                                fontSize: 11, color: AppColors.ink3),
                           ),
                           Text(
                             '${line.total(config).toStringAsFixed(2)} DH',
                             style: const TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
-                              color: AppColors.cartAccent,
+                              color: AppColors.primary,
                             ),
                           ),
                         ],
@@ -802,7 +971,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   Widget _buildQtyControl(int index, CartLine line) {
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cartBg,
+        color: AppColors.surface3,
         borderRadius: AppRadius.rMd,
       ),
       child: Row(
@@ -820,7 +989,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w800,
-                color: AppColors.cartText,
+                color: AppColors.ink1,
               ),
             ),
           ),
@@ -860,13 +1029,17 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                 children: [
                   const Icon(Icons.check_circle_outline_rounded, size: 18),
                   const SizedBox(width: AppSpacing.space2),
-                  Text(
-                    widget.orderToEdit != null
-                        ? 'Mettre à jour'
-                        : 'Confirmer la Commande',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                  Flexible(
+                    child: Text(
+                      widget.orderToEdit != null
+                          ? 'Mettre à jour'
+                          : 'Confirmer la Commande',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ),
                 ],
@@ -883,9 +1056,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                     ? null
                     : () => _handleCartAction('single-print'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: AppColors.cartMuted,
-                  side: BorderSide(
-                      color: AppColors.cartMuted.withAlpha(77)),
+                  foregroundColor: AppColors.ink2,
+                  side: const BorderSide(color: AppColors.surface4),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                   ),
@@ -895,11 +1067,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                   children: [
                     Icon(Icons.print_outlined, size: 15),
                     SizedBox(width: AppSpacing.space2),
-                    Text(
-                      'Ticket Simple',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
+                    Flexible(
+                      child: Text(
+                        'Ticket Simple',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ],
@@ -919,10 +1095,10 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       child: Container(
         padding: const EdgeInsets.all(6),
         decoration: BoxDecoration(
-          color: AppColors.cartSurface,
+          color: AppColors.surface0,
           borderRadius: BorderRadius.circular(8),
         ),
-        child: Icon(icon, size: 14, color: AppColors.cartText),
+        child: Icon(icon, size: 14, color: AppColors.ink1),
       ),
     );
   }

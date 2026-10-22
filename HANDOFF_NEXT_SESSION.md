@@ -80,10 +80,10 @@ workflow rules, environment commands, what's done, what's next.
   test/batch7_categories_test.dart test/batch8_dashboard_trend_test.dart
   test/batch9_french_strings_test.dart test/batch10_dialog_controllers_test.dart
   test/batch11_settings_ui_test.dart test/batch12_hours_list_test.dart
-  test/batch13_surge_cleanup_test.dart test/batch14_sidebar_test.dart`) —
+  test/batch13_surge_cleanup_test.dart test/batch14_sidebar_test.dart test/batch15_command_ui_test.dart`) —
   bare `flutter test` hung once, and there is no `test/objectbox_test.dart`
   (`test/widget_test.dart` was deleted in batch 6 — broken template). Baseline:
-  **122/122 pass**.
+  **129/129 pass**.
 - Real-store tests need `objectbox.dll` on PATH:
   add `;C:\Users\HP\Documents\bozi\trinty-pos-2.0.0.2\build\windows\x64\runner\Debug`
   to `$env:Path` before `flutter test`; without it the batch3 store group **skips
@@ -125,6 +125,7 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
 | Batch 12 | (commit of 2026-10-21, see git log) | **P66 ✅ — the Horaires hours setter.** The Material clock dial (drag a little hand around a circle) is gone: the two hours are **plain dropdown lists of whole hours** (00:00 … 23:00) — owner: "just a simple timer where u can scroll to chose time… no need for 8.30 since we use those times just to calculate the reset time". Same prefs keys (`biz_open_h`/`biz_close_h`, minutes = 0); old 09:30 → rounded to 09:00 on load; junk values fall back to 08:00/20:00. Teal dressing (owner: "make the stter fit the design of the app with teal colrs and evry thing"): chosen hour teal bold + teal ✓, teal chevron/schedule icon, teal focus border, white menu with rLg corners. 2 new tests (`test/batch12_hours_list_test.dart`) → **110/110**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 13 | (commit of 2026-10-22, see git log) | **P67 ✅ — ghost count in "Majoration des Prix".** The button said "2 Produits" while nothing existed/selected: the surge list stores product **IDs** and deleting a product left its dead ID forever (the selection dialog only lists living products → zero checks, count 2). Money was never wrong (deleted product can't be ordered, ObjectBox never reuses IDs) — only the count lied and ghosts rode along. Fix: `_pruneDeletedProducts()` on load **and** save keeps only IDs of existing products and persists the cleaned list (switch + amount untouched). 2 new tests (`test/batch13_surge_cleanup_test.dart`) → **112/112**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 14 | (commit of 2026-10-22, see git log) | **P68 ✅ — the sidebar shell.** The "Bienvenue" card hub is gone: the app **boots straight into Commande** inside `AppShell` (`lib/screens/app_shell.dart`) — an **icon-only** 72px teal sidebar at tablet width (top tab row under 600px, also icon-only) — owner same-day polish: labels removed (names live in **tooltips**), tab order **Commande/Historique/Jeux/Gestion/Tableau de bord** (Gestion before Tableau de bord), footer = **two icons only** (⚙ Paramètres full-screen + account icon: gray when nobody connected, **teal when a user is**, tap → "Sélectionner un utilisateur" modal; the old name chip is deleted), and the **embedded order screen lost its whole top bar** (56px of redundancy: back arrow gone, Histoire in the sidebar, cart header already counts articles — pushed edit instances from Histoire → Modifier still keep it). Sections switch by **local state inside the shell, NOT router navigation** — every pushed flow is byte-identical (P56 untouched): Histoire → Modifier pushes `/order` with back arrow, receipt button pushes `/history`, ⚙ gear (sidebar bottom) and the dev keypad push `/settings`/`/dev-panel` full-screen. Kept as before: admin PIN on Tableau de bord (wrong → refusal snackbar, no switch), 5-taps on the sidebar **logo** → keypad 9999 → dev panel, activation gate + session-mode picker at boot, show-games pref (Jeux hidden/shown in the sidebar; if hidden while selected → falls back to Commande). Screens gained `showBackButton` (default true; shell passes false) and the order screen's post-save pop is conditional (embedded can never pop the shell). Deleted: `navigation_hub_screen.dart`, `HubSection` enum + hub providers (kept `showGamesProvider`, new `activationGateProvider` for the boot check). Fixed along the way: `UserSelectionDialog` ListTile-in-DecoratedBox framework assertion (now its own transparent `Material`). 10 tests (`test/batch14_sidebar_test.dart` — rewritten same-day for the icon look: tooltips instead of labels, tab-order-by-position, account icon picker + color state, embedded-vs-pushed header) → **122/122**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
+| Batch 15 | (commit of 2026-10-22, see git log) | **P69 ✅ — the Commande page polish (pills + search + white right-side cart).** The category drill-down is gone: a **filter bar** sits above the always-visible product grid — "Tous" pill (**default**; all products grouped by category order then product order) + one pill per category (round image + name; **selected = teal fill, white content**). **Search field** at the right end of the pills bar ("Rechercher un produit…" + "Effacer") filters by name in the current view; extras mode ignores it. **Drag-reorder only inside one category** (displayOrder is per-category — "Tous"/searched views use a plain grid; extras grid stays reorderable). **Cart**: white panel, gray line cards + qty chip (white ± buttons), teal prices + teal "Confirmer la Commande", gray-outline "Ticket Simple"; **moved left → right** (1px separator) and **flat** — the rounded top + handle belong to the **phone bottom drawer only** (same white recolor; empty drawer 72→84px fixing a pre-existing 6px clip; no big empty block on the phone — the "Panier vide" header says it). Deleted: the 5 dark-teal `cart*` colors from `app_colors.dart` (only order_screen used them) + `_buildCategoryGrid` + the category breadcrumb (`CategoryCard` stays for Gestion). Hardening: cart count/total/button labels now Flexible/ellipsis/FittedBox (long totals can't overflow the fixed 340px). 7 new tests (`test/batch15_command_ui_test.dart`) → **129/129**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Earlier (pre-batch, security/DB) | per Decisions log in PROBLEMS.md | P01 ⚠️ keep · P02 ✅ · P03 ✅ (dev panel PIN 9999) · P04 ✅ (PIN-gated maintenance) · P05 ⚠️ by design · P06 ✅ · P07 ✅ (desktop DB in %LOCALAPPDATA%) · P08 ✅ fail-closed activation · P09 ⚠️ · P10 ⚠️ (owner must back up debug.keystore) · P11 ❌ not a problem · P12 ✅ transactions · P59 ✅ category dropdown crash |
 
 ## 4. What's NEXT (in order)
@@ -189,6 +190,18 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    Histoire → Modifier must still show its own bar with the back arrow
    and "Modifier N°X". On a phone-width window (<600px) the rail
    becomes an icon-only top row.
+
+   **Batch 15 (P69 Commande pills + search + white cart) quick check:**
+   open the app → Commande must open on **"Tous"** (all products, no
+   category cards) with the pill row on top → tap "Cafés" → only that
+   category shows → tap "Tous" → everything is back → type "thé" in
+   **Rechercher un produit** → only matching products → "Effacer" → all
+   back → the **cart panel is on the RIGHT, white, flat** (no rounded
+   top, no handle): add products → gray line cards, teal prices, teal
+   **Confirmer la Commande**, gray **Ticket Simple** → drag a product
+   inside one category to reorder (works) → on "Tous" dragging must do
+   nothing → a phone-width window keeps the bottom drawer (rounded top
+   + handle, white inside).
 2. **After the owner's UI/UX session: build a fresh APK** (recipe §6) — the
    current `Documents\Easify-v3.0.0.apk` predates his UI changes and stays
    only as the interim build. He installs the fresh one on a tablet that

@@ -53,13 +53,6 @@ class AppColors {
   // Table & Payment Row Accents
   static const avatarTeal = Color(0xFF0F766E);
 
-  // Cart Panel (Dark Teal)
-  static const cartBg = Color(0xFF155E52);
-  static const cartSurface = Color(0xFF1F7A6C);
-  static const cartText = Color(0xFFF1F5F9);
-  static const cartMuted = Color(0xFF94A3B8);
-  static const cartAccent = Color(0xFFD8EDE9);
-
   // Shadows
   static const shadow = Color(0x0F000000);
 }
