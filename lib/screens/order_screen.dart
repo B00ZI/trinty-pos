@@ -33,6 +33,10 @@ class OrderScreen extends ConsumerStatefulWidget {
   // P68: false when embedded in AppShell (the sidebar is the navigation);
   // true (default) for router-pushed instances — Histoire → Modifier.
   final bool showBackButton;
+  // P69 polish (owner, 2026-10-22): the shell hands the Commande page a
+  // rail toggle — null callback (phones + pushed instances) = no button.
+  final bool sidebarCollapsed;
+  final VoidCallback? onToggleSidebar;
 
   const OrderScreen({
     super.key,
@@ -40,6 +44,8 @@ class OrderScreen extends ConsumerStatefulWidget {
     this.initialCategory,
     this.assignedUser,
     this.showBackButton = true,
+    this.sidebarCollapsed = false,
+    this.onToggleSidebar,
   });
 
   @override
