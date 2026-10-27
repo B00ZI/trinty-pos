@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -16,6 +17,7 @@ import '../service/printer_helper.dart';
 import '../service/auth_service.dart';
 import '../service/pricing_service.dart';
 import '../widgets/product_card.dart';
+import '../widgets/category_icons.dart';
 import '../widgets/payment_dialog.dart';
 import '../widgets/user_selection_dialog.dart';
 import '../providers/order_provider.dart';
@@ -64,6 +66,16 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   // the current view — all products or the selected category).
   String _searchQuery = '';
 
+  // P69: the pill row is wheel-scrollable on a PC (touch/mouse drag work
+  // natively) — the Listener above needs the position.
+  final ScrollController _pillsController = ScrollController();
+
+  // Hide-on-scroll (owner, 2026-10-26): the category card row collapses
+  // once the product grid scrolls down a little and slides back at the
+  // top — the grid gains the vertical space while browsing.
+  final ScrollController _gridScrollController = ScrollController();
+  bool _filtersHidden = false;
+
   // Cart cards expand/collapse on tap (2026-10-25) — tracked by line
   // identity, so inserting/removing lines never opens the wrong card.
   final Set<CartLine> _expandedLines = {};
@@ -73,12 +85,18 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   // (2026-10-26: 96 → 80 — the card read too tall with dead air).
   static const double _thumbSize = 80;
 
+  // The inline order-note row under the filter bar (both modes).
+  bool _noteOpen = false;
+  final TextEditingController _noteController = TextEditingController();
+
   late AnimationController _shakeController;
   int? _shakingCartIndex;
 
   @override
   void initState() {
     super.initState();
+
+    _gridScrollController.addListener(_handleGridScroll);
 
     _shakeController = AnimationController(
       vsync: this,
@@ -101,8 +119,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         ref
             .read(cartProvider.notifier)
             .loadOrderForEditing(widget.orderToEdit!);
-      } else if (ref.read(cartProvider.notifier).prepareNewOrder() &&
-          mounted) {
+      } else if (ref.read(cartProvider.notifier).prepareNewOrder() && mounted) {
         // P23: the cart still held an old order's lines (Modifier → ← →
         // Nouvelle Commande) — they were dropped so they can't be charged
         // twice as a new sale.
@@ -116,8 +133,36 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
 
   @override
   void dispose() {
+    _gridScrollController.removeListener(_handleGridScroll);
+    _gridScrollController.dispose();
     _shakeController.dispose();
+    _pillsController.dispose();
+    _noteController.dispose();
     super.dispose();
+  }
+
+  /// Hide-on-scroll: the card row collapses once the grid has scrolled
+  /// down past a small threshold and returns at the top. The state is
+  /// re-derived defensively — with no scrollable grid attached (empty,
+  /// loading, error) the row must never stay hidden.
+  void _handleGridScroll() {
+    if (!_gridScrollController.hasClients) {
+      if (_filtersHidden) setState(() => _filtersHidden = false);
+      return;
+    }
+    final pos = _gridScrollController.position;
+    final hidden = pos.maxScrollExtent > 0 && pos.pixels > 24;
+    if (hidden != _filtersHidden) setState(() => _filtersHidden = hidden);
+  }
+
+  /// Un-hide on the next frame — called where the grid disappears or the
+  /// result set changes (empty state, a new search), so the filter cards
+  /// can always come back without a scroll.
+  void _ensureFiltersVisible() {
+    if (!_filtersHidden) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _filtersHidden) setState(() => _filtersHidden = false);
+    });
   }
 
   void _addToCart(Product product) {
@@ -144,15 +189,18 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
             if (widget.showBackButton)
               Container(
                 height: 56,
-                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
                 decoration: const BoxDecoration(
                   color: AppColors.surface0,
-                  border: Border(bottom: BorderSide(color: AppColors.surface3, width: 1)),
+                  border: Border(
+                      bottom: BorderSide(color: AppColors.surface3, width: 1)),
                 ),
                 child: Row(
                   children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                          size: 18),
                       color: AppColors.ink0,
                       onPressed: () => context.pop(),
                     ),
@@ -193,7 +241,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                     ),
                     if (itemCount > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 12, vertical: 6),
                         decoration: BoxDecoration(
                           color: AppColors.primaryLight,
                           borderRadius: AppRadius.rFull,
@@ -224,7 +273,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
               child: OrientationBuilder(
                 builder: (context, orientation) {
                   final isLandscape = orientation == Orientation.landscape;
-                  final isTablet = MediaQuery.of(context).size.shortestSide >= 600;
+                  final isTablet =
+                      MediaQuery.of(context).size.shortestSide >= 600;
 
                   if (isLandscape || isTablet) {
                     return _buildLandscapeLayout(cartState);
@@ -267,7 +317,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     final lines = cartState.lines;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxCartHeight = (constraints.maxHeight * 0.45).clamp(120.0, 320.0);
+        final maxCartHeight =
+            (constraints.maxHeight * 0.45).clamp(120.0, 320.0);
         // 84px when empty: handle (18) + header (60) + a little air —
         // the old 72px clipped the header by 6px on phones.
         final cartHeight = lines.isEmpty ? 84.0 : maxCartHeight;
@@ -328,63 +379,144 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  /// The filter bar: horizontally scrollable pills ("Tous" first, then
-  /// every category with its round image) + the search field on the right.
-  /// In the Suppléments view the pill row becomes the title instead — the
-  /// search stays exactly where it is (2026-10-25).
+  /// P69 polish (owner, 2026-10-23): no more bar chrome — the block is
+  /// transparent so it melts into the page. Two rows:
+  /// 1. [rail toggle (shell only)] + the search field filling the rest;
+  /// 2. the category pills — bigger, each showing its item count.
+  /// In the Suppléments view row 2 becomes the title instead (same rail
+  /// toggle + search, so the header never jumps between modes).
   Widget _buildFilterBar({CartLine? extrasFor}) {
     final categories = (ref.watch(categoriesStreamProvider).valueOrNull ??
             const <Category>[])
         .toList()
       ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
     final selected = ref.watch(cartProvider.select((s) => s.categoryFilter));
+    // Item counts straight from the same stream the grid renders — the
+    // pills can never promise more than the grid can show. (Products
+    // without a category belong to "Tous" only, exactly like the grid.)
+    final products =
+        ref.watch(productsStreamProvider).valueOrNull ?? const <Product>[];
+    final counts = <String, int>{};
+    for (final p in products) {
+      final cat = p.category;
+      if (cat != null) counts[cat] = (counts[cat] ?? 0) + 1;
+    }
+    final totalCount = products.length;
 
-    return Container(
+    return Padding(
+      key: const Key('commande-filter-bar'),
       padding: const EdgeInsets.symmetric(
           horizontal: AppSpacing.space4, vertical: AppSpacing.space2),
-      decoration: const BoxDecoration(
-        color: AppColors.surface0,
-        border: Border(bottom: BorderSide(color: AppColors.surface3)),
-      ),
-      child: Row(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(
-            child: extrasFor == null
-                ? SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildFilterPill(
-                          label: 'Tous',
-                          selected: selected == null,
-                          leading: Icon(
-                            Icons.apps_rounded,
-                            size: 18,
-                            color: selected == null
-                                ? AppColors.surface0
-                                : AppColors.ink3,
-                          ),
-                          onTap: () => ref
-                              .read(cartProvider.notifier)
-                              .setCategoryFilter(null),
-                        ),
-                        for (final cat in categories)
-                          _buildFilterPill(
-                            label: cat.name,
-                            selected: selected == cat.name,
-                            leading: _buildCatAvatar(
-                                cat.imageUrl, selected == cat.name),
-                            onTap: () => ref
-                                .read(cartProvider.notifier)
-                                .setCategoryFilter(cat.name),
-                          ),
-                      ],
-                    ),
-                  )
-                : _buildExtrasTitle(extrasFor),
+          // Row 1 — rail toggle + search.
+          Row(
+            children: [
+              if (widget.onToggleSidebar != null) ...[
+                IconButton(
+                  key: const Key('commande-rail-toggle'),
+                  tooltip: widget.sidebarCollapsed
+                      ? 'Afficher la navigation'
+                      : 'Masquer la navigation',
+                  icon: Icon(
+                    widget.sidebarCollapsed ? Icons.menu : Icons.menu_open,
+                    size: 20,
+                    color: AppColors.ink3,
+                  ),
+                  onPressed: widget.onToggleSidebar,
+                  visualDensity: VisualDensity.compact,
+                ),
+                const SizedBox(width: AppSpacing.space2),
+              ],
+              Expanded(child: _buildSearchField(extras: extrasFor != null)),
+            ],
           ),
-          const SizedBox(width: AppSpacing.space3),
-          _buildSearchField(extras: extrasFor != null),
+          const SizedBox(height: AppSpacing.space3),
+          // Row 2 — [category filter cards | Suppléments title] with the
+          // order-note button pinned at the far right of BOTH modes
+          // (owner, 2026-10-25). The cards are horizontally scrollable:
+          // Flutter's stock scroll behavior deliberately leaves mice out
+          // of dragDevices (so a mouse drag can't fight text selection) —
+          // this row opts in via _PillDragBehavior so a PC mouse drag
+          // pans the row exactly like touch (P69). The Listener still
+          // translates a wheel's vertical delta into horizontal travel
+          // (Flutter ignores plain wheel scroll on a horizontal axis).
+          //
+          // Hide-on-scroll (owner, 2026-10-26): scrolling the grid down
+          // collapses this row with a smooth AnimatedSize — the grid
+          // moves up into the freed space — and scrolling back to the
+          // top brings it back. Never hides in the Suppléments view or
+          // while the note field is open.
+          AnimatedSize(
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: (extrasFor == null && _filtersHidden && !_noteOpen)
+                ? const SizedBox(width: double.infinity)
+                : Row(
+                    children: [
+                      Expanded(
+                        child: extrasFor == null
+                            ? ScrollConfiguration(
+                                behavior: _PillDragBehavior(),
+                                child: Listener(
+                                  onPointerSignal: (event) {
+                                    if (event is! PointerScrollEvent) return;
+                                    final position = _pillsController.position;
+                                    if (!position.hasPixels) return;
+                                    position.jumpTo(
+                                      (position.pixels + event.scrollDelta.dy)
+                                          .clamp(
+                                        position.minScrollExtent,
+                                        position.maxScrollExtent,
+                                      ),
+                                    );
+                                  },
+                                  child: SingleChildScrollView(
+                                    controller: _pillsController,
+                                    scrollDirection: Axis.horizontal,
+                                    child: Row(
+                                      children: [
+                                        _buildFilterCard(
+                                          label: 'Tous',
+                                          count: totalCount,
+                                          selected: selected == null,
+                                          imageUrl: '',
+                                          icon: Icons.apps_rounded,
+                                          onTap: () => ref
+                                              .read(cartProvider.notifier)
+                                              .setCategoryFilter(null),
+                                        ),
+                                        for (final cat in categories)
+                                          _buildFilterCard(
+                                            label: cat.name,
+                                            count: counts[cat.name] ?? 0,
+                                            selected: selected == cat.name,
+                                            imageUrl: cat.imageUrl ?? '',
+                                            icon: categoryIconForKey(
+                                                cat.iconName),
+                                            onTap: () => ref
+                                                .read(cartProvider.notifier)
+                                                .setCategoryFilter(cat.name),
+                                          ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : _buildExtrasTitle(extrasFor),
+                      ),
+                      const SizedBox(width: AppSpacing.space2),
+                      _buildNoteButton(),
+                    ],
+                  ),
+          ),
+          if (_noteOpen) ...[
+            const SizedBox(height: AppSpacing.space2),
+            _buildNoteField(),
+          ],
         ],
       ),
     );
@@ -428,41 +560,82 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  /// One filter pill: round category image (or fallback icon) + name.
-  /// Selected = teal fill with white content, quiet white otherwise.
-  Widget _buildFilterPill({
+  /// One filter CARD (owner, 2026-10-26 — same design as the Gestion
+  /// filters): a 48px category photo, the name and the live item count,
+  /// big enough that the image is actually recognizable. Quiet white;
+  /// active = teal tint + 2px teal border. The InkWell root keeps
+  /// hoverColor off (no grey smear) and matches the card radius — the
+  /// test finders anchor on it too.
+  Widget _buildFilterCard({
     required String label,
+    required int count,
     required bool selected,
-    required Widget leading,
+    required String imageUrl,
+    required IconData icon,
     required VoidCallback onTap,
   }) {
-    return Tooltip(
-      message: label,
+    // The 8px gap between cards lives OUTSIDE the InkWell (same lesson
+    // as the old pills): with the margin inside, the ink hover highlight
+    // covered the whole InkWell and only the uncovered margin strip
+    // showed past the card.
+    return Padding(
+      padding: const EdgeInsets.only(right: AppSpacing.space2),
       child: InkWell(
         onTap: onTap,
-        borderRadius: AppRadius.rFull,
+        hoverColor: Colors.transparent,
+        borderRadius: AppRadius.rMd,
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
-          margin: const EdgeInsets.only(right: AppSpacing.space2),
-          padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.space3, vertical: AppSpacing.space1),
+          width: 150,
+          padding: const EdgeInsets.all(AppSpacing.space2),
           decoration: BoxDecoration(
-            color: selected ? AppColors.primary : AppColors.surface0,
-            borderRadius: AppRadius.rFull,
+            color: selected ? AppColors.primaryLight : AppColors.surface0,
+            borderRadius: AppRadius.rMd,
             border: Border.all(
-                color: selected ? AppColors.primary : AppColors.surface3),
+              color: selected ? AppColors.primary : AppColors.surface3,
+              width: selected ? 2 : 1,
+            ),
+            boxShadow: AppShadows.sm,
           ),
           child: Row(
-            mainAxisSize: MainAxisSize.min,
             children: [
-              leading,
-              const SizedBox(width: 6),
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                  color: selected ? AppColors.surface0 : AppColors.ink2,
+              ClipRRect(
+                borderRadius: AppRadius.rSm,
+                child: SizedBox(
+                  width: 48,
+                  height: 48,
+                  child: imageUrl.isNotEmpty
+                      ? Image.file(File(imageUrl),
+                          fit: BoxFit.cover,
+                          errorBuilder: (_, __, ___) =>
+                              _filterIconFallback(icon, selected))
+                      : _filterIconFallback(icon, selected),
+                ),
+              ),
+              const SizedBox(width: AppSpacing.space2),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      label,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: selected ? AppColors.primary : AppColors.ink0,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      '$count produit${count > 1 ? 's' : ''}',
+                      style: const TextStyle(
+                          fontSize: 11, color: AppColors.ink3),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
             ],
@@ -472,65 +645,150 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  ///22px round category thumbnail; a missing/broken image falls back to
-  /// the category icon (never a red error box in the cashier's face).
-  Widget _buildCatAvatar(String? imageUrl, bool selected) {
-    final fallback = Icon(
-      Icons.category_rounded,
-      size: 18,
-      color: selected ? AppColors.surface0 : AppColors.ink4,
+  /// The card's square thumbnail fallback: the category's own glyph
+  /// (P69) on a soft tile — never a red error box in the cashier's face.
+  Widget _filterIconFallback(IconData icon, bool selected) {
+    return ColoredBox(
+      color: selected
+          ? AppColors.primary.withValues(alpha: 0.15)
+          : AppColors.surface2,
+      child: Icon(icon,
+          size: 24, color: selected ? AppColors.primary : AppColors.ink3),
     );
-    if (imageUrl == null || imageUrl.isEmpty) return fallback;
-    return ClipOval(
-      child: Image.file(
-        File(imageUrl),
-        width: 22,
-        height: 22,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => fallback,
+  }
+
+  /// The order-note button pinned at the right end of row 2 (both modes,
+  /// owner, 2026-10-25). Outline while there's no note, teal-filled once
+  /// one is written. Tapping it toggles the inline input below the row —
+  /// a normal field, no popup.
+  Widget _buildNoteButton() {
+    final hasNote =
+        ref.watch(cartProvider.select((s) => s.comment.trim().isNotEmpty));
+    return GestureDetector(
+      key: const Key('order-note-button'),
+      onTap: () {
+        if (!_noteOpen) _noteController.text = ref.read(cartProvider).comment;
+        setState(() => _noteOpen = !_noteOpen);
+      },
+      child: Container(
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space3),
+        decoration: BoxDecoration(
+          color: hasNote ? AppColors.primaryLight : AppColors.surface0,
+          borderRadius: AppRadius.rMd,
+          border: Border.all(
+            color: hasNote ? AppColors.primary : AppColors.surface3,
+            width: hasNote ? 2 : 1,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.edit_note_rounded,
+              size: 18,
+              color: hasNote ? AppColors.primary : AppColors.ink3,
+            ),
+            const SizedBox(width: AppSpacing.space1),
+            Text(
+              'Note',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: hasNote ? AppColors.primary : AppColors.ink3,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildSearchField({required bool extras}) {
-    return SizedBox(
-      width: 220,
+  /// The inline note input under row 2. Every keystroke lands in the cart
+  /// comment — the receipt already prints it and P13 already clears it at
+  /// the right moment, so no extra plumbing.
+  Widget _buildNoteField() {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface0,
+        borderRadius: AppRadius.rMd,
+        border: Border.all(color: AppColors.surface3),
+      ),
       child: TextField(
-        key: const Key('order-search-field'),
-        onChanged: (value) => setState(() => _searchQuery = value),
+        key: const Key('order-note-field'),
+        controller: _noteController,
+        autofocus: true,
+        minLines: 1,
+        maxLines: 2,
         style: const TextStyle(fontSize: 13, color: AppColors.ink0),
+        onChanged: (value) => ref.read(cartProvider.notifier).setComment(value),
         decoration: InputDecoration(
           isDense: true,
-          hintText: extras ? 'Rechercher un supplément…' : 'Rechercher un produit…',
+          hintText: 'Note pour la commande… (imprimée sur le ticket)',
           hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink4),
-          prefixIcon: const Icon(Icons.search_rounded,
-              size: 18, color: AppColors.ink4),
-          suffixIcon: _searchQuery.isEmpty
-              ? null
-              : IconButton(
-                  icon: const Icon(Icons.close_rounded,
-                      size: 16, color: AppColors.ink3),
-                  tooltip: 'Effacer',
-                  onPressed: () => setState(() => _searchQuery = ''),
-                ),
-          filled: true,
-          fillColor: AppColors.surface2,
-          contentPadding:
-              const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-          border: OutlineInputBorder(
-            borderRadius: AppRadius.rMd,
-            borderSide: BorderSide.none,
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: AppRadius.rMd,
-            borderSide: const BorderSide(color: AppColors.primary),
+          border: InputBorder.none,
+          contentPadding: const EdgeInsets.symmetric(
+              vertical: AppSpacing.space3, horizontal: AppSpacing.space3),
+          suffixIcon: IconButton(
+            key: const Key('order-note-clear'),
+            tooltip: 'Effacer la note',
+            icon: const Icon(Icons.close_rounded,
+                size: 16, color: AppColors.ink3),
+            onPressed: () {
+              _noteController.clear();
+              ref.read(cartProvider.notifier).setComment('');
+              setState(() => _noteOpen = false);
+            },
           ),
         ),
       ),
     );
   }
 
-  Widget _buildProductGrid({String? categoryFilter, bool applySearch = true}) {
+  /// Fills whatever width the row offers (the rail toggle sits before it).
+  /// One field, two scopes: products while the grid shows products,
+  /// extras-only while the Suppléments view is open — the hint says which.
+  Widget _buildSearchField({required bool extras}) {
+    return TextField(
+      key: const Key('order-search-field'),
+      onChanged: (value) {
+        setState(() => _searchQuery = value);
+        // A new result set → the cards may come back (they may be the
+        // only way to pick a category after searching).
+        _ensureFiltersVisible();
+      },
+      style: const TextStyle(fontSize: 13, color: AppColors.ink0),
+      decoration: InputDecoration(
+        isDense: true,
+        hintText: extras ? 'Rechercher un supplément…' : 'Rechercher un produit…',
+        hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink4),
+        prefixIcon:
+            const Icon(Icons.search_rounded, size: 18, color: AppColors.ink4),
+        suffixIcon: _searchQuery.isEmpty
+            ? null
+            : IconButton(
+                icon: const Icon(Icons.close_rounded,
+                    size: 16, color: AppColors.ink3),
+                tooltip: 'Effacer',
+                onPressed: () => setState(() => _searchQuery = ''),
+              ),
+        filled: true,
+        fillColor: AppColors.surface2,
+        contentPadding:
+            const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        border: OutlineInputBorder(
+          borderRadius: AppRadius.rMd,
+          borderSide: BorderSide.none,
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: AppRadius.rMd,
+          borderSide: const BorderSide(color: AppColors.primary),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildProductGrid({String? categoryFilter}) {
     final productsAsync = ref.watch(productsStreamProvider);
     final query = _searchQuery.trim().toLowerCase();
     // Products already in the cart get the teal "picked" border.
@@ -548,13 +806,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       error: (err, _) => _buildErrorState('$err'),
       data: (allProducts) {
         var products = allProducts
-            .where((p) => categoryFilter == null || p.category == categoryFilter)
+            .where(
+                (p) => categoryFilter == null || p.category == categoryFilter)
             .toList();
 
         // Batch 15: name filter from the search field.
-        if (applySearch && query.isNotEmpty) {
-          products =
-              products.where((p) => p.name.toLowerCase().contains(query)).toList();
+        if (query.isNotEmpty) {
+          products = products
+              .where((p) => p.name.toLowerCase().contains(query))
+              .toList();
         }
 
         if (categoryFilter == null) {
@@ -576,6 +836,8 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         }
 
         if (products.isEmpty) {
+          // No grid to scroll → the hidden row must come back.
+          _ensureFiltersVisible();
           return _buildEmptyState(
             icon: Icons.inventory_2_outlined,
             message: query.isNotEmpty
@@ -588,10 +850,9 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
 
         // Drag-to-reorder stays a single-category action: displayOrder is
         // per-category, so reordering the "Tous" (or a searched) view
-        // would write nonsense across categories. Extras mode passes
-        // applySearch: false and stays reorderable, like before.
-        final canReorder =
-            categoryFilter != null && (!applySearch || query.isEmpty);
+        // would write nonsense across categories. The Suppléments view
+        // has its own grid (see _buildExtrasGrid) and doesn't reorder.
+        final canReorder = categoryFilter != null && query.isEmpty;
 
         return LayoutBuilder(
           builder: (context, constraints) {
@@ -609,6 +870,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
             if (!canReorder) {
               return GridView.builder(
                 padding: gridPadding,
+                controller: _gridScrollController,
                 itemCount: products.length,
                 gridDelegate: gridDelegate,
                 itemBuilder: (context, index) {
@@ -627,6 +889,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
 
             return ReorderableGridView.builder(
               padding: gridPadding,
+              controller: _gridScrollController,
               itemCount: products.length,
               gridDelegate: gridDelegate,
               onReorder: (oldIndex, newIndex) {
@@ -1564,8 +1827,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
 
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-                content: Text('Commande mise à jour avec succès !')),
+            const SnackBar(content: Text('Commande mise à jour avec succès !')),
           );
           // P68: embedded (shell) instances never pop the shell.
           if (widget.showBackButton) Navigator.of(context).pop();
@@ -1674,18 +1936,18 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       'dailyNumber': order.orderNumber,
       'createdat': order.date.toIso8601String(),
       // P14: one money formula everywhere — stored price + extras.
-      'total': order.items
-          .fold<double>(0, (sum, item) => sum + pricing.calculateItemTotal(item)),
+      'total': order.items.fold<double>(
+          0, (sum, item) => sum + pricing.calculateItemTotal(item)),
       'items': order.items
           .map((item) => {
                 'id': item.product.target?.id,
                 // P14: name/price as sold — survive deleted & edited products.
-                'title': item.productName ??
-                    item.product.target?.name ??
-                    'Article',
+                'title':
+                    item.productName ?? item.product.target?.name ?? 'Article',
                 'quantity': item.quantity,
                 'price': item.price ?? item.product.target?.price ?? 0,
-                'extras': item.resolveExtras()
+                'extras': item
+                    .resolveExtras()
                     .map((extra) => {
                           'id': extra.productId,
                           'title': extra.name,
@@ -1726,5 +1988,28 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         );
       });
     }
+  }
+}
+
+/// P69 (owner, 2026-10-23): the Commande pill row must pan with a PC
+/// mouse drag too. Flutter's stock [ScrollBehavior] keeps
+/// [PointerDeviceKind.mouse] out of [ScrollBehavior.dragDevices] on
+/// purpose (so mouse-dragging never fights text selection), which would
+/// leave the pills touch-only on a desktop. This behavior opts that one
+/// row back in — the wheel is handled by the row's own Listener.
+class _PillDragBehavior extends ScrollBehavior {
+  @override
+  Set<PointerDeviceKind> get dragDevices => <PointerDeviceKind>{
+        ...super.dragDevices,
+        PointerDeviceKind.mouse,
+      };
+
+  @override
+  Widget buildScrollbar(
+      BuildContext context, Widget child, ScrollableDetails details) {
+    // No scrollbar on the category pills (owner, 2026-10-26): the row is
+    // short and always visible — the bar only adds noise. Drag (touch +
+    // mouse) and the wheel Listener above keep working unchanged.
+    return child;
   }
 }
