@@ -267,14 +267,12 @@ void main() {
 
       notifier.addToCart(the);
       final line = container.read(cartProvider).lines.first;
-      notifier.enterExtrasMode(line);
-      notifier.addToCart(lait); // lait becomes an extra of thé
-      notifier.exitExtrasMode();
+      notifier.addExtraToLine(line, lait); // lait becomes an extra of thé
 
       expect(line.orderItem.resolveExtras(), hasLength(1));
       notifier.decrementExtra(line, lait);
       expect(line.orderItem.resolveExtras(), isEmpty,
-          reason: 'the button used to be dead after leaving extras mode');
+          reason: 'the − button removes the extra correctly');
     });
 
     test('two lines with extras: − only touches its own line', () {
@@ -288,15 +286,11 @@ void main() {
 
       notifier.addToCart(the);
       final lineThe = container.read(cartProvider).lines.first;
-      notifier.enterExtrasMode(lineThe);
-      notifier.addToCart(lait);
-      notifier.exitExtrasMode();
+      notifier.addExtraToLine(lineThe, lait);
 
       notifier.addToCart(cafe); // thé line has extras → new line (option B)
       final lineCafe = container.read(cartProvider).lines.last;
-      notifier.enterExtrasMode(lineCafe);
-      notifier.addToCart(sucre);
-      notifier.exitExtrasMode();
+      notifier.addExtraToLine(lineCafe, sucre);
 
       notifier.decrementExtra(lineCafe, sucre);
       expect(lineCafe.orderItem.resolveExtras(), isEmpty);

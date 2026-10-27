@@ -279,47 +279,49 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   }
 
   Widget _buildProductArea(CartState cartState) {
-    if (cartState.activeParentForExtras != null) {
-      return Column(
-        children: [
-          _buildBreadcrumbBar(
-            icon: Icons.add_circle_outline_rounded,
-            iconColor: AppColors.primary,
-            label:
-                'Suppléments pour ${cartState.activeParentForExtras?.product?.name ?? "Article"}',
-            action: TextButton.icon(
-              onPressed: () =>
-                  ref.read(cartProvider.notifier).exitExtrasMode(),
-              icon: const Icon(Icons.check_rounded, size: 16),
-              label: const Text('Terminer'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.success,
-                textStyle: const TextStyle(fontWeight: FontWeight.w600),
-              ),
-            ),
-          ),
-          // No search in extras mode: only the Extra category is relevant
-          // and hiding extras behind a typed word would confuse.
-          Expanded(
-              child: _buildProductGrid(
-                  categoryFilter: 'Extra', applySearch: false)),
-        ],
-      );
-    }
+    // Suppléments view (2026-10-25): same place as products — header rows
+    // stay put, only row 2, the canvas, the cards and the footer change.
+    final extrasLine = cartState.activeParentForExtras;
+    if (extrasLine != null) return _buildExtrasArea(extrasLine);
 
     // Batch 15 (owner, 2026-10-22): the category drill-down is gone —
     // pills filter at the top, the product grid is always below.
     return Column(
       children: [
         _buildFilterBar(),
-        Expanded(child: _buildProductGrid(categoryFilter: cartState.categoryFilter)),
+        Expanded(
+            child: _buildProductGrid(categoryFilter: cartState.categoryFilter)),
+      ],
+    );
+  }
+
+  /// The product area, Suppléments flavour: rail toggle + search exactly
+  /// where products have them, the pill row becomes a bold title so nobody
+  /// mistakes this for the product grid, a slightly tinted canvas with
+  /// smaller cards, and a sticky Terminer — always visible, even scrolled —
+  /// that takes you back to products.
+  Widget _buildExtrasArea(CartLine line) {
+    return Column(
+      children: [
+        _buildFilterBar(extrasFor: line),
+        Expanded(
+          child: Container(
+            key: const Key('extras-canvas'),
+            // Soft mint tint — "you're somewhere else" without shouting.
+            color: AppColors.primaryLight.withValues(alpha: 0.45),
+            child: _buildExtrasGrid(line),
+          ),
+        ),
+        _buildExtrasFooter(),
       ],
     );
   }
 
   /// The filter bar: horizontally scrollable pills ("Tous" first, then
   /// every category with its round image) + the search field on the right.
-  Widget _buildFilterBar() {
+  /// In the Suppléments view the pill row becomes the title instead — the
+  /// search stays exactly where it is (2026-10-25).
+  Widget _buildFilterBar({CartLine? extrasFor}) {
     final categories = (ref.watch(categoriesStreamProvider).valueOrNull ??
             const <Category>[])
         .toList()
@@ -336,38 +338,80 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
       child: Row(
         children: [
           Expanded(
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  _buildFilterPill(
-                    label: 'Tous',
-                    selected: selected == null,
-                    leading: Icon(
-                      Icons.apps_rounded,
-                      size: 18,
-                      color:
-                          selected == null ? AppColors.surface0 : AppColors.ink3,
+            child: extrasFor == null
+                ? SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildFilterPill(
+                          label: 'Tous',
+                          selected: selected == null,
+                          leading: Icon(
+                            Icons.apps_rounded,
+                            size: 18,
+                            color: selected == null
+                                ? AppColors.surface0
+                                : AppColors.ink3,
+                          ),
+                          onTap: () => ref
+                              .read(cartProvider.notifier)
+                              .setCategoryFilter(null),
+                        ),
+                        for (final cat in categories)
+                          _buildFilterPill(
+                            label: cat.name,
+                            selected: selected == cat.name,
+                            leading: _buildCatAvatar(
+                                cat.imageUrl, selected == cat.name),
+                            onTap: () => ref
+                                .read(cartProvider.notifier)
+                                .setCategoryFilter(cat.name),
+                          ),
+                      ],
                     ),
-                    onTap: () =>
-                        ref.read(cartProvider.notifier).setCategoryFilter(null),
-                  ),
-                  for (final cat in categories)
-                    _buildFilterPill(
-                      label: cat.name,
-                      selected: selected == cat.name,
-                      leading:
-                          _buildCatAvatar(cat.imageUrl, selected == cat.name),
-                      onTap: () => ref
-                          .read(cartProvider.notifier)
-                          .setCategoryFilter(cat.name),
-                    ),
-                ],
-              ),
-            ),
+                  )
+                : _buildExtrasTitle(extrasFor),
           ),
           const SizedBox(width: AppSpacing.space3),
-          _buildSearchField(),
+          _buildSearchField(extras: extrasFor != null),
+        ],
+      ),
+    );
+  }
+
+  /// Row 2 replacement in the Suppléments view: a clear "you're not in
+  /// products" heading, with the target line named next to it.
+  Widget _buildExtrasTitle(CartLine line) {
+    final name = line.product?.name;
+    return Padding(
+      key: const Key('extras-title-row'),
+      padding: const EdgeInsets.only(top: AppSpacing.space1),
+      child: Row(
+        children: [
+          const Text(
+            'Suppléments',
+            style: TextStyle(
+              fontSize: 17,
+              fontWeight: FontWeight.w800,
+              color: AppColors.ink0,
+              letterSpacing: -0.3,
+            ),
+          ),
+          if (name != null) ...[
+            const SizedBox(width: AppSpacing.space2),
+            Expanded(
+              child: Text(
+                '· $name',
+                style: const TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.ink3,
+                ),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -437,7 +481,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  Widget _buildSearchField() {
+  Widget _buildSearchField({required bool extras}) {
     return SizedBox(
       width: 220,
       child: TextField(
@@ -446,7 +490,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         style: const TextStyle(fontSize: 13, color: AppColors.ink0),
         decoration: InputDecoration(
           isDense: true,
-          hintText: 'Rechercher un produit…',
+          hintText: extras ? 'Rechercher un supplément…' : 'Rechercher un produit…',
           hintStyle: const TextStyle(fontSize: 13, color: AppColors.ink4),
           prefixIcon: const Icon(Icons.search_rounded,
               size: 18, color: AppColors.ink4),
@@ -471,40 +515,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
             borderSide: const BorderSide(color: AppColors.primary),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildBreadcrumbBar({
-    required IconData icon,
-    required Color iconColor,
-    required String label,
-    required Widget action,
-  }) {
-    return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-      decoration: const BoxDecoration(
-        color: AppColors.surface0,
-        border: Border(bottom: BorderSide(color: AppColors.surface3)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: iconColor),
-          const SizedBox(width: AppSpacing.space2),
-          Expanded(
-            child: Text(
-              label,
-              style: const TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: 14,
-                color: AppColors.ink0,
-              ),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-          action,
-        ],
       ),
     );
   }
@@ -623,6 +633,121 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         );
       },
     );
+  }
+
+  /// The Suppléments grid: only `Extra` products, filtered by the SAME
+  /// search field (which searches extras while this view is open). Same
+  /// 140px columns as the product grid (owner, 2026-10-25: "cards were
+  /// too small"), slightly squarer since extra names are short. Selected
+  /// extras — those already on [line] — carry the teal border + `×N`
+  /// badge. No drag-reorder here: this view builds a line, it doesn't
+  /// manage the catalogue.
+  Widget _buildExtrasGrid(CartLine line) {
+    final productsAsync = ref.watch(productsStreamProvider);
+    final query = _searchQuery.trim().toLowerCase();
+
+    return productsAsync.when(
+      loading: () => const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
+      ),
+      error: (err, _) => _buildErrorState('$err'),
+      data: (allProducts) {
+        final extras = allProducts
+            .where((p) => p.category == 'Extra')
+            .where((p) => query.isEmpty || p.name.toLowerCase().contains(query))
+            .toList()
+          ..sort((a, b) => a.displayOrder.compareTo(b.displayOrder));
+
+        // Selection = "already on THIS line".
+        final selectedQty = <int, int>{
+          for (final e in line.orderItem.resolveExtras())
+            e.productId: e.quantity,
+        };
+
+        if (extras.isEmpty) {
+          return _buildEmptyState(
+            icon: Icons.tune_rounded,
+            message: query.isNotEmpty
+                ? 'Aucun supplément trouvé pour « $_searchQuery »'
+                : 'Aucun supplément disponible.\nAjoutez-en dans Gestion.',
+          );
+        }
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            // Same width as the product cards (140), squarer box — extras
+            // are short-named (owner, 2026-10-25: the 110×0.9 cards read
+            // as too small).
+            int crossAxisCount = (constraints.maxWidth / 140).floor();
+            if (crossAxisCount < 1) crossAxisCount = 1;
+            return GridView.builder(
+              padding: const EdgeInsets.all(AppSpacing.space4),
+              itemCount: extras.length,
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: crossAxisCount,
+                childAspectRatio: 0.75,
+                crossAxisSpacing: AppSpacing.space4,
+                mainAxisSpacing: AppSpacing.space4,
+              ),
+              itemBuilder: (context, index) {
+                final product = extras[index];
+                return ProductCard(
+                  key: ValueKey(product.id),
+                  title: product.name,
+                  price: product.price,
+                  imageUrl: product.imageUrl ?? '',
+                  compact: true,
+                  selected: selectedQty.containsKey(product.id),
+                  badgeCount: selectedQty[product.id] ?? 0,
+                  onAdd: () => ref
+                      .read(cartProvider.notifier)
+                      .addExtraToLine(line, product),
+                );
+              },
+            );
+          },
+        );
+      },
+    );
+  }
+
+  /// Sticky Terminer — sits OUTSIDE the scroll view, so it stays reachable
+  /// even after scrolling to the last row of extras. The only exit back
+  /// to products (swiping a line away also closes the view if it was the
+  /// target line — handled in the provider).
+  Widget _buildExtrasFooter() {
+    return Container(
+      key: const Key('extras-footer'),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.space4, AppSpacing.space3,
+          AppSpacing.space4, AppSpacing.space3),
+      decoration: const BoxDecoration(
+        color: AppColors.surface0,
+        border: Border(top: BorderSide(color: AppColors.surface3)),
+      ),
+      child: SizedBox(
+        width: double.infinity,
+        height: 48,
+        child: ElevatedButton.icon(
+          onPressed: _closeExtras,
+          icon: const Icon(Icons.check_rounded, size: 18),
+          label: const Text('Terminer'),
+          style: ElevatedButton.styleFrom(
+            backgroundColor: AppColors.primary,
+            foregroundColor: AppColors.surface0,
+            elevation: 0,
+            shape: RoundedRectangleBorder(borderRadius: AppRadius.rMd),
+            textStyle:
+                const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The sticky Terminer button: back to products, previous pill intact.
+  void _closeExtras() {
+    ref.read(cartProvider.notifier).exitExtrasMode();
+    setState(() => _searchQuery = '');
   }
 
   Widget _buildCartPanel(CartState cartState, {required bool isDrawer}) {

@@ -46,7 +46,9 @@ class CartState {
   final bool isTakeAway;
   final String comment;
   final String? categoryFilter;
-  final String? previousCategoryFilter;
+
+  /// The line whose extras are being edited — non-null while the product
+  /// area shows the in-place Suppléments view (2026-10-25).
   final CartLine? activeParentForExtras;
   final order_model.Order? orderToEdit;
 
@@ -55,7 +57,6 @@ class CartState {
     this.isTakeAway = false,
     this.comment = '',
     this.categoryFilter,
-    this.previousCategoryFilter,
     this.activeParentForExtras,
     this.orderToEdit,
   });
@@ -65,7 +66,6 @@ class CartState {
     bool? isTakeAway,
     String? comment,
     String? categoryFilter,
-    String? previousCategoryFilter,
     bool clearCategoryFilter = false,
     CartLine? activeParentForExtras,
     bool clearActiveParent = false,
@@ -78,8 +78,6 @@ class CartState {
       comment: comment ?? this.comment,
       categoryFilter:
           clearCategoryFilter ? null : (categoryFilter ?? this.categoryFilter),
-      previousCategoryFilter:
-          previousCategoryFilter ?? this.previousCategoryFilter,
       activeParentForExtras: clearActiveParent
           ? null
           : (activeParentForExtras ?? this.activeParentForExtras),
@@ -103,24 +101,9 @@ class CartNotifier extends StateNotifier<CartState> {
   // ── Cart operations ──────────────────────────────────────────────────────
 
   /// Add a product to the cart (or increment quantity if already present).
-  /// If [activeParentForExtras] is set, the product is added as an extra.
+  /// Option B: only lines WITHOUT extras merge on tap. A line with extras
+  /// starts separate so "1 thé lait + 1 thé sans" is expressible.
   void addToCart(Product product) {
-    if (state.activeParentForExtras != null) {
-      final parent = state.activeParentForExtras!;
-      final currentQty = parent.orderItem.getExtraQuantity(product);
-      if (parent.orderItem.extras.any((e) => e.id == product.id)) {
-        parent.orderItem.setExtraQuantity(product, currentQty + 1);
-      } else {
-        parent.orderItem.setExtraQuantity(product, 1);
-      }
-      // Trigger rebuild
-      state = state.copyWith(lines: List.of(state.lines));
-      return;
-    }
-
-    // Option B: only lines WITHOUT extras merge on tap. A configured line
-    // (one with extras) is closed — tapping its product starts a separate
-    // line, so "1 thé lait + 1 thé sans" is expressible.
     final existingLine = state.lines.cast<CartLine?>().firstWhere(
           (l) =>
               l!.product?.id == product.id &&
@@ -141,25 +124,36 @@ class CartNotifier extends StateNotifier<CartState> {
   /// Decrement quantity or remove the line at [index].
   void removeItem(int index) {
     final lines = List<CartLine>.from(state.lines);
+    final removed = lines[index].quantity > 1 ? null : lines[index];
     if (lines[index].quantity > 1) {
       lines[index].quantity--;
     } else {
       lines.removeAt(index);
     }
-    state = state.copyWith(lines: lines);
+    state = state.copyWith(
+      lines: lines,
+      // The Suppléments view can't point at a line that no longer exists.
+      clearActiveParent: removed != null &&
+          identical(state.activeParentForExtras, removed),
+    );
   }
 
   /// Increment quantity of the line at [index].
   void incrementItem(int index) {
     final lines = List<CartLine>.from(state.lines);
     lines[index].quantity++;
-    state = state.copyWith(lines: lines);
+    state = state.copyWith(lines: List.of(lines));
   }
 
   /// Remove the line at [index] entirely.
   void removeLineAt(int index) {
-    final lines = List<CartLine>.from(state.lines)..removeAt(index);
-    state = state.copyWith(lines: lines);
+    final lines = List<CartLine>.from(state.lines);
+    final removed = lines[index];
+    lines.removeAt(index);
+    state = state.copyWith(
+      lines: lines,
+      clearActiveParent: identical(state.activeParentForExtras, removed),
+    );
   }
 
   /// Clear all items from the cart.
@@ -168,7 +162,6 @@ class CartNotifier extends StateNotifier<CartState> {
       lines: [],
       isTakeAway: false,
       comment: '',
-      clearCategoryFilter: true,
       clearActiveParent: true,
       clearOrderToEdit: true,
     );
@@ -192,35 +185,31 @@ class CartNotifier extends StateNotifier<CartState> {
 
   // ── Extras ───────────────────────────────────────────────────────────────
 
-  /// Enter "extras mode" for the given cart line.
+  /// Switch the product area to the in-place Suppléments view for [line].
+  /// The category pill stays untouched — it's simply hidden while the view
+  /// is open, so it comes back exactly as it was on exit.
   void enterExtrasMode(CartLine line) {
-    state = CartState(
-      lines: state.lines,
-      isTakeAway: state.isTakeAway,
-      comment: state.comment,
-      previousCategoryFilter: state.categoryFilter,
-      categoryFilter: 'Extra',
-      activeParentForExtras: line,
-      orderToEdit: state.orderToEdit,
-    );
+    state = state.copyWith(activeParentForExtras: line);
   }
 
-  /// Exit extras mode, restoring the previous category filter.
+  /// Back to products (the sticky Terminer button).
   void exitExtrasMode() {
-    state = CartState(
-      lines: state.lines,
-      isTakeAway: state.isTakeAway,
-      comment: state.comment,
-      categoryFilter: state.previousCategoryFilter,
-      orderToEdit: state.orderToEdit,
-    );
+    state = state.copyWith(clearActiveParent: true);
+  }
+
+  /// Add [extra] to [line] (increment quantity or add new).
+  void addExtraToLine(CartLine line, Product extra) {
+    final currentQty = line.orderItem.getExtraQuantity(extra);
+    if (line.orderItem.extras.any((e) => e.id == extra.id)) {
+      line.orderItem.setExtraQuantity(extra, currentQty + 1);
+    } else {
+      line.orderItem.setExtraQuantity(extra, 1);
+    }
+    state = state.copyWith(lines: List.of(state.lines));
   }
 
   /// Decrement an extra's quantity on the given line (or remove it).
-  /// Targets the line the button belongs to — works in and out of extras
-  /// mode (bug: it only looked at the "active" extras line, so the −
-  /// button was dead as soon as you left extras mode, and with two
-  /// lines it could decrement the wrong line's extra).
+  /// Targets the line the button belongs to — works regardless of extras mode.
   void decrementExtra(CartLine line, Product extra) {
     final qty = line.orderItem.getExtraQuantity(extra);
     line.orderItem.setExtraQuantity(extra, qty - 1);
