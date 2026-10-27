@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:math' as math;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -56,8 +55,7 @@ class OrderScreen extends ConsumerStatefulWidget {
   ConsumerState<OrderScreen> createState() => _OrderScreenState();
 }
 
-class _OrderScreenState extends ConsumerState<OrderScreen>
-    with SingleTickerProviderStateMixin {
+class _OrderScreenState extends ConsumerState<OrderScreen> {
   AppUser? _currentAuthUser;
   // P35: while a confirm/print action runs, both action buttons are dead —
   // a double-tap used to create an empty order and parallel printer links.
@@ -89,24 +87,12 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   bool _noteOpen = false;
   final TextEditingController _noteController = TextEditingController();
 
-  late AnimationController _shakeController;
-  int? _shakingCartIndex;
 
   @override
   void initState() {
     super.initState();
 
     _gridScrollController.addListener(_handleGridScroll);
-
-    _shakeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 400),
-    )..addStatusListener((status) {
-        if (status == AnimationStatus.completed) {
-          setState(() => _shakingCartIndex = null);
-          _shakeController.reset();
-        }
-      });
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (widget.initialCategory != null) {
@@ -135,7 +121,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   void dispose() {
     _gridScrollController.removeListener(_handleGridScroll);
     _gridScrollController.dispose();
-    _shakeController.dispose();
     _pillsController.dispose();
     _noteController.dispose();
     super.dispose();
@@ -1216,16 +1201,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
         child: const Icon(Icons.delete_outline_rounded,
             color: AppColors.danger, size: 18),
       ),
-      child: AnimatedBuilder(
-        animation: _shakeController,
-        builder: (context, child) {
-          double offset = 0;
-          if (_shakingCartIndex == index) {
-            offset = math.sin(_shakeController.value * math.pi * 6) * 8;
-          }
-          return Transform.translate(
-            offset: Offset(offset, 0),
-            child: GestureDetector(
+      child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: () => setState(() {
                 if (!_expandedLines.remove(line)) _expandedLines.add(line);
@@ -1346,9 +1322,6 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                   ],
                 ),
               ),
-            ),
-          );
-        },
       ),
     );
   }
