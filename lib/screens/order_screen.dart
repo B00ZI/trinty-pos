@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:reorderable_grid_view/reorderable_grid_view.dart';
 import '../models/order.dart' as order_model;
 import '../models/category.dart';
+import '../models/order_item.dart';
 import '../models/product.dart';
 import '../models/app_user.dart';
 import '../models/store_config.dart';
@@ -25,6 +26,7 @@ import '../router.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_radius.dart';
+import '../theme/app_shadows.dart';
 
 class OrderScreen extends ConsumerStatefulWidget {
   final order_model.Order? orderToEdit;
@@ -61,6 +63,15 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   // Batch 15: name filter typed in the Commande search field (applies to
   // the current view — all products or the selected category).
   String _searchQuery = '';
+
+  // Cart cards expand/collapse on tap (2026-10-25) — tracked by line
+  // identity, so inserting/removing lines never opens the wrong card.
+  final Set<CartLine> _expandedLines = {};
+
+  // One size drives BOTH the card thumbnail and the right column's
+  // min-height, so the pinned total always bottom-aligns with the image
+  // (2026-10-26: 96 → 80 — the card read too tall with dead air).
+  static const double _thumbSize = 80;
 
   late AnimationController _shakeController;
   int? _shakingCartIndex;
@@ -522,6 +533,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
   Widget _buildProductGrid({String? categoryFilter, bool applySearch = true}) {
     final productsAsync = ref.watch(productsStreamProvider);
     final query = _searchQuery.trim().toLowerCase();
+    // Products already in the cart get the teal "picked" border.
+    final inCartIds = ref
+        .watch(cartProvider)
+        .lines
+        .map((l) => l.product?.id)
+        .whereType<int>()
+        .toSet();
 
     return productsAsync.when(
       loading: () => const Center(
@@ -600,6 +618,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                     title: product.name,
                     price: product.price,
                     imageUrl: product.imageUrl ?? '',
+                    selected: inCartIds.contains(product.id),
                     onAdd: () => _addToCart(product),
                   );
                 },
@@ -625,6 +644,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
                   title: product.name,
                   price: product.price,
                   imageUrl: product.imageUrl ?? '',
+                  selected: inCartIds.contains(product.id),
                   onAdd: () => _addToCart(product),
                 );
               },
@@ -744,18 +764,13 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  /// The sticky Terminer button: back to products, previous pill intact.
-  void _closeExtras() {
-    ref.read(cartProvider.notifier).exitExtrasMode();
-    setState(() => _searchQuery = '');
-  }
-
   Widget _buildCartPanel(CartState cartState, {required bool isDrawer}) {
     final config = ref.watch(storeConfigProvider);
     final printerConfigs =
         ref.watch(printerConfigStreamProvider).valueOrNull ?? [];
-    final singleTicketMode =
-        printerConfigs.isNotEmpty ? printerConfigs.first.singleTicketMode : false;
+    final singleTicketMode = printerConfigs.isNotEmpty
+        ? printerConfigs.first.singleTicketMode
+        : false;
     final lines = cartState.lines;
     final grandTotal = cartState.grandTotal(config);
 
@@ -901,12 +916,21 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
+  /// One cart card (owner redesign, 2026-10-25, slimmed 2026-10-26): an
+  /// 80×80 thumbnail with the [−][Qty][+] overlay, title + ⚙ Suppléments
+  /// button, a collapsed extras summary / expanded itemized list (150ms
+  /// height animation) and the total pinned bottom-right in BOTH states.
+  /// Tap anywhere else on the card to expand/collapse — the overlay, the
+  /// ⚙ button and the ✕ rows carry their own detectors, so they never
+  /// toggle the card (the gesture arena picks the innermost one).
   Widget _buildCartItem(CartLine line, int index, StoreConfig? config) {
+    final expanded = _expandedLines.contains(line);
+    final extras = line.orderItem.resolveExtras();
+
     return Dismissible(
       key: Key('cart_${line.product?.id}_$index'),
       direction: DismissDirection.horizontal,
-      onDismissed: (_) =>
-          ref.read(cartProvider.notifier).removeLineAt(index),
+      onDismissed: (_) => ref.read(cartProvider.notifier).removeLineAt(index),
       background: Container(
         margin: const EdgeInsets.symmetric(vertical: AppSpacing.space1),
         decoration: BoxDecoration(
@@ -938,159 +962,126 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
           }
           return Transform.translate(
             offset: Offset(offset, 0),
-            child: Container(
-              margin: const EdgeInsets.symmetric(vertical: AppSpacing.space1),
-              decoration: BoxDecoration(
-                color: AppColors.surface2,
-                borderRadius: AppRadius.rMd,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.space3, vertical: AppSpacing.space3),
-                    child: Row(
+            child: GestureDetector(
+              behavior: HitTestBehavior.translucent,
+              onTap: () => setState(() {
+                if (!_expandedLines.remove(line)) _expandedLines.add(line);
+              }),
+              child: Container(
+                key: const Key('cart-card'),
+                margin: const EdgeInsets.symmetric(vertical: AppSpacing.space1),
+                padding: const EdgeInsets.all(AppSpacing.space3),
+                decoration: BoxDecoration(
+                  color: AppColors.surface0,
+                  borderRadius: AppRadius.rMd,
+                  // Hairline card on the white panel — teal while open.
+                  border: Border.all(
+                    color: expanded ? AppColors.primary : AppColors.surface3,
+                    width: expanded ? 2 : 1,
+                  ),
+                  boxShadow: AppShadows.sm,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _buildQtyControl(index, line),
+                        _buildThumbQty(index, line),
                         const SizedBox(width: AppSpacing.space3),
                         Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                line.product?.name ?? 'Produit Inconnu',
-                                style: const TextStyle(
-                                  color: AppColors.ink0,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 13,
+                          // Min height = the image (_thumbSize) so the
+                          // total can bottom-align with the image's
+                          // bottom edge — the card's 12px padding then
+                          // reads the SAME on top, left and bottom
+                          // (owner, 2026-10-25: the full-width total row
+                          // used to leave a big dead gap under the image).
+                          child: ConstrainedBox(
+                            constraints:
+                                const BoxConstraints(minHeight: _thumbSize),
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment:
+                                  MainAxisAlignment.spaceBetween,
+                              children: [
+                                // Top group: title + summary/details hug,
+                                // whatever the state.
+                                Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  crossAxisAlignment:
+                                      CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            line.product?.name ??
+                                                'Produit Inconnu',
+                                            style: const TextStyle(
+                                              color: AppColors.ink0,
+                                              fontWeight: FontWeight.w700,
+                                              fontSize: 14,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(
+                                            width: AppSpacing.space2),
+                                        _buildExtrasChip(line),
+                                      ],
+                                    ),
+                                    // Collapsed: one truncated extras
+                                    // summary line.
+                                    if (!expanded && extras.isNotEmpty) ...[
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        extras.map((e) => e.name).join(', '),
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          color: AppColors.ink3,
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                    // Expanded ⇄ collapsed: 150ms height.
+                                    AnimatedSize(
+                                      duration:
+                                          const Duration(milliseconds: 150),
+                                      curve: Curves.easeOut,
+                                      alignment: Alignment.topCenter,
+                                      child: expanded
+                                          ? _buildExpandedDetails(line)
+                                          : const SizedBox(
+                                              width: double.infinity),
+                                    ),
+                                  ],
                                 ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${line.baseTotal(config).toStringAsFixed(2)} DH',
-                                style: const TextStyle(
-                                  color: AppColors.primary,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 12,
+                                // Pinned total — bottom-right in BOTH
+                                // states, flush with the image's bottom.
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.end,
+                                  children: [
+                                    Text(
+                                      '${line.total(config).toStringAsFixed(2)} DH',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: AppColors.primary,
+                                      ),
+                                    ),
+                                  ],
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        GestureDetector(
-                          onTap: () => ref
-                              .read(cartProvider.notifier)
-                              .enterExtrasMode(line),
-                          child: Container(
-                            padding: const EdgeInsets.all(6),
-                            decoration: BoxDecoration(
-                              color: AppColors.surface3,
-                              borderRadius: AppRadius.rMd,
-                            ),
-                            child: const Icon(
-                              Icons.add_rounded,
-                              size: 16,
-                              color: AppColors.primary,
+                              ],
                             ),
                           ),
                         ),
                       ],
                     ),
-                  ),
-                  if (line.orderItem.resolveExtras().isNotEmpty)
-                    Container(
-                      padding: const EdgeInsets.only(
-                          left: 52, right: AppSpacing.space3, bottom: AppSpacing.space3),
-                      child: Column(
-                        children: line.orderItem.resolveExtras().map((entry) {
-                          // Per-unit lines: the extra counts for every unit
-                          // of the line ("2 thé lait" = 2 lattes).
-                          final qty = entry.quantity *
-                              (line.orderItem.isPerUnitExtras
-                                  ? line.quantity
-                                  : 1);
-                          final linked = line.orderItem.extras
-                              .cast<Product?>()
-                              .firstWhere((e) => e!.id == entry.productId,
-                                  orElse: () => null);
-                          return Padding(
-                            padding: const EdgeInsets.only(top: AppSpacing.space1),
-                            child: Row(
-                              children: [
-                                Container(
-                                  width: 3,
-                                  height: 3,
-                                  margin: const EdgeInsets.only(right: AppSpacing.space2),
-                                  decoration: const BoxDecoration(
-                                    color: AppColors.ink4,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                Text(
-                                  '${entry.name}${qty > 1 ? " ×$qty" : ""}',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.ink3,
-                                  ),
-                                ),
-                                const Spacer(),
-                                Text(
-                                  '${(entry.price * qty).toStringAsFixed(2)} DH',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    color: AppColors.ink3,
-                                  ),
-                                ),
-                                if (linked != null) ...[
-                                  const SizedBox(width: AppSpacing.space2),
-                                  GestureDetector(
-                                    onTap: () => ref
-                                        .read(cartProvider.notifier)
-                                        .decrementExtra(line, linked),
-                                    child: const Icon(
-                                      Icons.remove_circle_outline_rounded,
-                                      size: 14,
-                                      color: AppColors.danger,
-                                    ),
-                                  ),
-                                ],
-                              ],
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  // Owner request: show the product price, then the extras,
-                  // then the final total of the line (product + extras).
-                  if (line.orderItem.resolveExtras().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(
-                          left: 52,
-                          right: AppSpacing.space3,
-                          bottom: AppSpacing.space3),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          const Text(
-                            'Total ',
-                            style: TextStyle(
-                                fontSize: 11, color: AppColors.ink3),
-                          ),
-                          Text(
-                            '${line.total(config).toStringAsFixed(2)} DH',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
             ),
           );
@@ -1099,44 +1090,266 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  Widget _buildQtyControl(int index, CartLine line) {
-    return Container(
-      decoration: BoxDecoration(
-        color: AppColors.surface3,
+  /// The _thumbSize (80×80) thumbnail with the semi-transparent qty bar
+  /// over its bottom: [−][Qty][+], three 26/28/26 zones (the bar is
+  /// 44 tall). The bar's own detector absorbs the taps — quantity
+  /// changes never expand/collapse the card.
+  Widget _buildThumbQty(int index, CartLine line) {
+    final url = line.product?.imageUrl ?? '';
+    return SizedBox(
+      width: _thumbSize,
+      height: _thumbSize,
+      child: ClipRRect(
         borderRadius: AppRadius.rMd,
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildQtyButton(
-            icon: Icons.remove_rounded,
-            onPressed: () =>
-                ref.read(cartProvider.notifier).removeItem(index),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space2),
-            child: Text(
-              line.quantity.toString(),
-              style: const TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w800,
-                color: AppColors.ink1,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            url.isNotEmpty
+                ? Image.file(
+                    File(url),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, __, ___) => _thumbFallback(),
+                  )
+                : _thumbFallback(),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: 44,
+              child: DecoratedBox(
+                // A fade instead of a hard black strip: the photo shows
+                // through the top while the counter sits on the dark
+                // part — the component blends into the image (2026-10-25).
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.0),
+                      Colors.black.withValues(alpha: 0.55),
+                      Colors.black.withValues(alpha: 0.8),
+                    ],
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    _buildOverlayBtn(
+                      icon: Icons.remove_rounded,
+                      onTap: () =>
+                          ref.read(cartProvider.notifier).removeItem(index),
+                    ),
+                    Expanded(
+                      child: Center(
+                        child: Text(
+                          line.quantity.toString(),
+                          style: const TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            shadows: [
+                              Shadow(color: Colors.black54, blurRadius: 3),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    _buildOverlayBtn(
+                      icon: Icons.add_rounded,
+                      onTap: () =>
+                          ref.read(cartProvider.notifier).incrementItem(index),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          _buildQtyButton(
-            icon: Icons.add_rounded,
-            onPressed: () =>
-                ref.read(cartProvider.notifier).incrementItem(index),
-          ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _thumbFallback() {
+    return Container(
+      color: AppColors.surface2,
+      alignment: Alignment.center,
+      child: const Icon(Icons.inventory_2_outlined,
+          size: 30, color: AppColors.ink4),
+    );
+  }
+
+  /// One 26×44 touch zone of the thumbnail's qty bar (80px thumb →
+  /// 26 + 28 (qty) + 26).
+  Widget _buildOverlayBtn(
+      {required IconData icon, required VoidCallback onTap}) {
+    return SizedBox(
+      width: 26,
+      height: 44,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Icon(icon, size: 16, color: Colors.white),
+      ),
+    );
+  }
+
+  /// The expanded body: itemized extras, each with a 32×32 ✕ that removes
+  /// one count WITHOUT collapsing the card — or a muted hint when empty.
+  Widget _buildExpandedDetails(CartLine line) {
+    final extras = line.orderItem.resolveExtras();
+    if (extras.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.only(top: AppSpacing.space2),
+        child: Text(
+          'Aucun supplément — ajoutez-en via ⚙',
+          style: TextStyle(fontSize: 11, color: AppColors.ink4),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.space2),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final entry in extras) _buildExtraRow(line, entry),
         ],
+      ),
+    );
+  }
+
+  /// One itemized extra row: name … +price … [✕ 32×32].
+  /// (2026-10-26: 40 → 32 — the rows read too airy when expanded.)
+  Widget _buildExtraRow(CartLine line, ExtraEntry entry) {
+    final qty =
+        entry.quantity * (line.orderItem.isPerUnitExtras ? line.quantity : 1);
+    final linked = line.orderItem.extras
+        .cast<Product?>()
+        .firstWhere((e) => e!.id == entry.productId, orElse: () => null);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            '${entry.name}${qty > 1 ? " ×$qty" : ""}',
+            style: const TextStyle(fontSize: 12, color: AppColors.ink2),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        const SizedBox(width: AppSpacing.space2),
+        Text(
+          '+${(entry.price * qty).toStringAsFixed(2)} DH',
+          style: const TextStyle(fontSize: 11, color: AppColors.ink3),
+        ),
+        SizedBox(
+          width: 32,
+          height: 32,
+          child: IconButton(
+            padding: EdgeInsets.zero,
+            constraints: const BoxConstraints.expand(),
+            tooltip: 'Retirer',
+            icon: const Icon(Icons.close_rounded,
+                size: 15, color: AppColors.ink4),
+            onPressed: linked == null
+                ? null
+                : () => ref
+                    .read(cartProvider.notifier)
+                    .decrementExtra(line, linked),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Switch the product area to the Suppléments view for [line] — the ⚙
+  /// button on the card lands here (2026-10-25: a tap on the card body
+  /// now expands/collapses it instead). The search query is cleared on
+  /// the way in so an extras query never filters products.
+  void _openExtras(CartLine line) {
+    ref.read(cartProvider.notifier).enterExtrasMode(line);
+    setState(() => _searchQuery = '');
+  }
+
+  /// The sticky Terminer button: back to products, previous pill intact.
+  void _closeExtras() {
+    ref.read(cartProvider.notifier).exitExtrasMode();
+    setState(() => _searchQuery = '');
+  }
+
+  /// The ⚙ Suppléments button (top-right of a cart card): opens the
+  /// in-place extras view WITHOUT toggling the card. Icon-only so the
+  /// title keeps its width (tooltip carries the name), with the count
+  /// badge when the line has extras — same key as the old chip.
+  Widget _buildExtrasChip(CartLine line) {
+    final extraCount = line.orderItem.resolveExtras().fold<int>(
+          0,
+          (sum, e) => sum + e.quantity,
+        );
+    final hasExtras = extraCount > 0;
+    return GestureDetector(
+      key: const Key('cart-extras-chip'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => _openExtras(line),
+      child: Tooltip(
+        message: 'Suppléments',
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: hasExtras ? AppColors.primaryLight : AppColors.surface0,
+            borderRadius: AppRadius.rMd,
+            border: Border.all(
+              color: hasExtras ? AppColors.primary : AppColors.surface3,
+              width: hasExtras ? 1.5 : 1,
+            ),
+          ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Center(
+                child: Icon(
+                  Icons.tune_rounded,
+                  size: 16,
+                  color: hasExtras ? AppColors.primary : AppColors.ink3,
+                ),
+              ),
+              if (hasExtras)
+                Positioned(
+                  top: -6,
+                  right: -6,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(
+                      // Teal, not green — the badge sits on the mint
+                      // button; keep the count in the accent family
+                      // (owner, 2026-10-26).
+                      color: AppColors.primary,
+                      borderRadius: AppRadius.rFull,
+                      border:
+                          Border.all(color: AppColors.surface0, width: 1.5),
+                    ),
+                    child: Text(
+                      '$extraCount',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
       ),
     );
   }
 
   Widget _buildCartActions(bool singleTicketMode) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(AppSpacing.space3, AppSpacing.space2, AppSpacing.space3, AppSpacing.space4),
+      padding: const EdgeInsets.fromLTRB(AppSpacing.space3, AppSpacing.space2,
+          AppSpacing.space3, AppSpacing.space4),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1219,23 +1432,7 @@ class _OrderScreenState extends ConsumerState<OrderScreen>
     );
   }
 
-  Widget _buildQtyButton(
-      {required IconData icon, required VoidCallback onPressed}) {
-    return GestureDetector(
-      onTap: onPressed,
-      child: Container(
-        padding: const EdgeInsets.all(6),
-        decoration: BoxDecoration(
-          color: AppColors.surface0,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Icon(icon, size: 14, color: AppColors.ink1),
-      ),
-    );
-  }
-
-  Widget _buildEmptyState(
-      {required IconData icon, required String message}) {
+  Widget _buildEmptyState({required IconData icon, required String message}) {
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
