@@ -51,7 +51,7 @@ dev_dependencies:
 
   # ObjectBox code generation
   build_runner: ^2.4.8
-  objectbox_generator: ^4.2.0
+  objectbox_generator: ^4.3.1
 
   flutter_launcher_icons: ^0.11.0
 
@@ -67,3 +67,8 @@ flutter:
 
 dependency_overrides:
   pointycastle: ^4.0.0
+  # analyzer >=8 fixes build_runner hanging on Flutter's dot-shorthand
+  # sources (platform_views.dart), but source_gen 3.1.0 (capped by
+  # objectbox_generator) needs DartObjectImpl.getInvocation(), removed in
+  # analyzer 8.4. 8.3.0 is the newest release with both.
+  analyzer: 8.3.0
