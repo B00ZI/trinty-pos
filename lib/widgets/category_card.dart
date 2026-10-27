@@ -5,116 +5,98 @@ import '../theme/app_radius.dart';
 import '../theme/app_spacing.dart';
 import '../theme/app_shadows.dart';
 
-class CategoryCard extends StatefulWidget {
+/// The gestion category card (owner, 2026-10-26, second pass): a BIG
+/// image card — photo (or the P69 glyph) over name + « N produits » —
+/// so the pictures are actually visible; the first compact row version
+/// squashed them into an unreadable strip.
+///
+/// No delete icon on the card: hold = multi-select, and that selection
+/// bar is the (only) delete path — the P21 guard lives there. Tap =
+/// edit dialog (wired by the screen).
+class CategoryCard extends StatelessWidget {
   final String title;
   final String imageUrl;
+
+  /// The category's own glyph (P69) — shown when no photo is set.
+  final IconData? icon;
+
+  /// How many products carry this category (P21 name link).
+  final int productCount;
+
   final VoidCallback onTap;
-  final VoidCallback? onEdit;
-  final VoidCallback? onDelete;
+  final VoidCallback? onLongPress;
 
   const CategoryCard({
     super.key,
     required this.title,
     required this.imageUrl,
+    this.icon,
+    this.productCount = 0,
     required this.onTap,
-    this.onEdit,
-    this.onDelete,
+    this.onLongPress,
   });
-
-  @override
-  State<CategoryCard> createState() => _CategoryCardState();
-}
-
-class _CategoryCardState extends State<CategoryCard> {
-  bool _hovering = false;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: widget.onTap,
-      onTapDown: (_) => setState(() => _hovering = true),
-      onTapUp: (_) => setState(() => _hovering = false),
-      onTapCancel: () => setState(() => _hovering = false),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Container(
         decoration: BoxDecoration(
           color: AppColors.surface0,
           borderRadius: AppRadius.rLg,
-          border: Border.all(
-            color: _hovering ? AppColors.primary : AppColors.surface3,
-            width: _hovering ? 1.5 : 1,
-          ),
-          boxShadow: _hovering ? AppShadows.md : AppShadows.sm,
+          border: Border.all(color: AppColors.surface3),
+          boxShadow: AppShadows.sm,
         ),
+        clipBehavior: Clip.antiAlias,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // The image gets every pixel the footer doesn't need.
             Expanded(
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(14)),
-                    child: widget.imageUrl.isNotEmpty
-                        ? Image.file(
-                            File(widget.imageUrl),
-                            fit: BoxFit.cover,
-                          )
-                        : Container(
-                            color: AppColors.surface2,
-                            child: const Icon(Icons.category,
-                                size: 50, color: AppColors.ink4),
-                          ),
-                  ),
-                  if (widget.onEdit != null || widget.onDelete != null)
-                    Positioned(
-                      top: 4,
-                      right: 4,
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: AppColors.surface0.withAlpha(230),
-                          borderRadius: AppRadius.rMd,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.onEdit != null)
-                              GestureDetector(
-                                onTap: widget.onEdit,
-                                child: const Padding(
-                                  padding: EdgeInsets.all(6),
-                                  child: Icon(Icons.edit,
-                                      size: 14, color: AppColors.primary),
-                                ),
-                              ),
-                            if (widget.onDelete != null)
-                              GestureDetector(
-                                onTap: widget.onDelete,
-                                child: const Padding(
-                                  padding: EdgeInsets.all(6),
-                                  child: Icon(Icons.delete,
-                                      size: 14, color: AppColors.danger),
-                                ),
-                              ),
-                          ],
-                        ),
+              child: imageUrl.isNotEmpty
+                  ? Image.file(
+                      File(imageUrl),
+                      fit: BoxFit.cover,
+                    )
+                  : ColoredBox(
+                      color: AppColors.surface2,
+                      child: Icon(
+                        icon ?? Icons.category,
+                        size: 44,
+                        color: AppColors.ink4,
                       ),
                     ),
-                ],
-              ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.space2, vertical: AppSpacing.space2),
-              child: Text(
-                widget.title,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                  color: AppColors.ink0,
-                ),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
+              padding: const EdgeInsets.all(AppSpacing.space3),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: 14,
+                      color: AppColors.ink0,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    productCount == 1
+                        ? '1 produit'
+                        : '$productCount produits',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.ink3,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
               ),
             ),
           ],

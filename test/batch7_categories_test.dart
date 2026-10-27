@@ -185,11 +185,11 @@ void main() {
 
       await pumpCategories(tester, s.store);
 
-      // Pencil on the "Cafés" card → the real edit dialog.
+      // A tap on the card opens the real edit dialog (owner, 2026-10-26:
+      // the pencil left the compact card — tap = edit, hold = select).
       final card = find.ancestor(
           of: find.text('Cafés'), matching: find.byType(CategoryCard));
-      await tester
-          .tap(find.descendant(of: card, matching: find.byIcon(Icons.edit)));
+      await tester.tap(card);
       await tester.pumpAndSettle();
       expect(find.text('Modifier Catégorie'), findsOneWidget);
 
@@ -226,10 +226,13 @@ void main() {
 
       await pumpCategories(tester, s.store);
 
+      // The card carries no delete icon anymore (2026-10-26) — the only
+      // delete path is hold = multi-select → Supprimer.
       final card = find.ancestor(
           of: find.text('Cafés'), matching: find.byType(CategoryCard));
-      await tester
-          .tap(find.descendant(of: card, matching: find.byIcon(Icons.delete)));
+      await tester.longPress(card);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('gestion-select-delete')));
       await tester.pumpAndSettle();
 
       // Refused with the count — before any PIN prompt.
