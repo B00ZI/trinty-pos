@@ -42,6 +42,9 @@ class _AppShellState extends ConsumerState<AppShell> {
   String _currentSection = AppRoutes.order;
   DateTime? _lastTitleTap;
   int _titleTapCount = 0;
+  // P69: the Commande page owns a toggle that hides the rail completely
+  // (owner, 2026-10-23) — session-only, restarting the app shows it again.
+  bool _railCollapsed = false;
 
   @override
   void initState() {
@@ -148,8 +151,8 @@ class _AppShellState extends ConsumerState<AppShell> {
       if (!isAdmin) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-              content:
-                  Text('Accès au tableau de bord restreint aux administrateurs')),
+              content: Text(
+                  'Accès au tableau de bord restreint aux administrateurs')),
         );
         return;
       }
@@ -196,7 +199,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         ),
       ];
 
-  Widget _sectionWidget(String path) {
+  void _toggleRail() => setState(() => _railCollapsed = !_railCollapsed);
+
+  Widget _sectionWidget(String path, {required bool isMobile}) {
     switch (path) {
       case AppRoutes.history:
         return HistoryScreen(
@@ -216,6 +221,9 @@ class _AppShellState extends ConsumerState<AppShell> {
         return OrderScreen(
           assignedUser: _selectedUser,
           showBackButton: false,
+          // Phones have no rail (top tabs instead) → no toggle button.
+          sidebarCollapsed: _railCollapsed,
+          onToggleSidebar: isMobile ? null : _toggleRail,
         );
     }
   }
@@ -245,14 +253,37 @@ class _AppShellState extends ConsumerState<AppShell> {
                 children: [
                   _buildMobileBar(specs, currentPath),
                   Container(height: 1, color: AppColors.surface3),
-                  Expanded(child: _sectionWidget(currentPath)),
+                  Expanded(child: _sectionWidget(currentPath, isMobile: true)),
                 ],
               )
             : Row(
                 children: [
-                  _buildSidebar(specs, currentPath),
-                  Container(width: 1, color: AppColors.surface3),
-                  Expanded(child: _sectionWidget(currentPath)),
+                  // P69: one animated block — rail (72) + hairline (1) ⇄ 0.
+                  // The overflow box keeps the rail's own width fixed so it
+                  // wipes shut instead of squishing its icons, and hardEdge
+                  // clips the overflow during the 250ms sweep.
+                  AnimatedContainer(
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeInOut,
+                    width: _railCollapsed ? 0 : 73,
+                    clipBehavior: Clip.hardEdge,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface1,
+                      border: _railCollapsed
+                          ? null
+                          : const Border(
+                              right: BorderSide(
+                                  color: AppColors.surface3, width: 1)),
+                    ),
+                    child: _railCollapsed
+                        ? null
+                        : OverflowBox(
+                            maxWidth: 73,
+                            alignment: Alignment.topLeft,
+                            child: _buildSidebar(specs, currentPath),
+                          ),
+                  ),
+                  Expanded(child: _sectionWidget(currentPath, isMobile: false)),
                 ],
               ),
       ),
@@ -305,8 +336,7 @@ class _AppShellState extends ConsumerState<AppShell> {
           // the user picker (styled like Gestion's backup icon).
           Padding(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.space2,
-                vertical: AppSpacing.space2),
+                horizontal: AppSpacing.space2, vertical: AppSpacing.space2),
             child: Column(
               children: [
                 IconButton(
@@ -416,9 +446,7 @@ class _AppShellState extends ConsumerState<AppShell> {
             icon: Icon(
               Icons.person_outline,
               size: 20,
-              color: _selectedUser != null
-                  ? AppColors.primary
-                  : AppColors.ink3,
+              color: _selectedUser != null ? AppColors.primary : AppColors.ink3,
             ),
             tooltip: "Changer d'utilisateur",
           ),

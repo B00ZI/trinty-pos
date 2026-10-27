@@ -16,6 +16,7 @@ import 'package:Easify/screens/dashboard_screen.dart';
 import 'package:Easify/screens/management_screen.dart';
 import 'package:Easify/screens/order_screen.dart';
 import 'package:Easify/theme/app_colors.dart';
+import 'package:Easify/widgets/admin_pin_dialog.dart';
 
 /// Batch 14 — P68: the sidebar shell.
 ///
@@ -220,9 +221,13 @@ void main() {
     expect(find.text('Accès Administrateur'), findsOneWidget,
         reason: 'The dashboard keeps its admin gate after the hub died');
 
-    // Wrong code → refused, still on Commande.
+    // Wrong code → refused, still on Commande. (Keypad digits are scoped
+    // to the dialog — the category pills now show item counts of their
+    // own, so a bare find.text('0') would match them too.)
+    final pinKey1 = find.descendant(
+        of: find.byType(AdminPinDialog), matching: find.text('1'));
     for (var i = 0; i < 4; i++) {
-      await tester.tap(find.text('1'));
+      await tester.tap(pinKey1);
       await tester.pump();
     }
     await tester.pumpAndSettle();
@@ -235,8 +240,10 @@ void main() {
     // Right code → the dashboard opens.
     await tester.tap(find.byTooltip('Tableau de bord'));
     await tester.pumpAndSettle();
+    final pinKey0 = find.descendant(
+        of: find.byType(AdminPinDialog), matching: find.text('0'));
     for (var i = 0; i < 4; i++) {
-      await tester.tap(find.text('0'));
+      await tester.tap(pinKey0);
       await tester.pump();
     }
     await tester.pumpAndSettle();
