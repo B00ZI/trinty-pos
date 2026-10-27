@@ -126,6 +126,7 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
 | Batch 13 | (commit of 2026-10-22, see git log) | **P67 ✅ — ghost count in "Majoration des Prix".** The button said "2 Produits" while nothing existed/selected: the surge list stores product **IDs** and deleting a product left its dead ID forever (the selection dialog only lists living products → zero checks, count 2). Money was never wrong (deleted product can't be ordered, ObjectBox never reuses IDs) — only the count lied and ghosts rode along. Fix: `_pruneDeletedProducts()` on load **and** save keeps only IDs of existing products and persists the cleaned list (switch + amount untouched). 2 new tests (`test/batch13_surge_cleanup_test.dart`) → **112/112**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 14 | (commit of 2026-10-22, see git log) | **P68 ✅ — the sidebar shell.** The "Bienvenue" card hub is gone: the app **boots straight into Commande** inside `AppShell` (`lib/screens/app_shell.dart`) — an **icon-only** 72px teal sidebar at tablet width (top tab row under 600px, also icon-only) — owner same-day polish: labels removed (names live in **tooltips**), tab order **Commande/Historique/Jeux/Gestion/Tableau de bord** (Gestion before Tableau de bord), footer = **two icons only** (⚙ Paramètres full-screen + account icon: gray when nobody connected, **teal when a user is**, tap → "Sélectionner un utilisateur" modal; the old name chip is deleted), and the **embedded order screen lost its whole top bar** (56px of redundancy: back arrow gone, Histoire in the sidebar, cart header already counts articles — pushed edit instances from Histoire → Modifier still keep it). Sections switch by **local state inside the shell, NOT router navigation** — every pushed flow is byte-identical (P56 untouched): Histoire → Modifier pushes `/order` with back arrow, receipt button pushes `/history`, ⚙ gear (sidebar bottom) and the dev keypad push `/settings`/`/dev-panel` full-screen. Kept as before: admin PIN on Tableau de bord (wrong → refusal snackbar, no switch), 5-taps on the sidebar **logo** → keypad 9999 → dev panel, activation gate + session-mode picker at boot, show-games pref (Jeux hidden/shown in the sidebar; if hidden while selected → falls back to Commande). Screens gained `showBackButton` (default true; shell passes false) and the order screen's post-save pop is conditional (embedded can never pop the shell). Deleted: `navigation_hub_screen.dart`, `HubSection` enum + hub providers (kept `showGamesProvider`, new `activationGateProvider` for the boot check). Fixed along the way: `UserSelectionDialog` ListTile-in-DecoratedBox framework assertion (now its own transparent `Material`). 10 tests (`test/batch14_sidebar_test.dart` — rewritten same-day for the icon look: tooltips instead of labels, tab-order-by-position, account icon picker + color state, embedded-vs-pushed header) → **122/122**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
 | Batch 15 | (commit of 2026-10-22, see git log) | **P69 ✅ — the Commande page polish (pills + search + white right-side cart).** The category drill-down is gone: a **filter bar** sits above the always-visible product grid — "Tous" pill (**default**; all products grouped by category order then product order) + one pill per category (round image + name; **selected = teal fill, white content**). **Search field** at the right end of the pills bar ("Rechercher un produit…" + "Effacer") filters by name in the current view; extras mode ignores it. **Drag-reorder only inside one category** (displayOrder is per-category — "Tous"/searched views use a plain grid; extras grid stays reorderable). **Cart**: white panel, gray line cards + qty chip (white ± buttons), teal prices + teal "Confirmer la Commande", gray-outline "Ticket Simple"; **moved left → right** (1px separator) and **flat** — the rounded top + handle belong to the **phone bottom drawer only** (same white recolor; empty drawer 72→84px fixing a pre-existing 6px clip; no big empty block on the phone — the "Panier vide" header says it). Deleted: the 5 dark-teal `cart*` colors from `app_colors.dart` (only order_screen used them) + `_buildCategoryGrid` + the category breadcrumb (`CategoryCard` stays for Gestion). Hardening: cart count/total/button labels now Flexible/ellipsis/FittedBox (long totals can't overflow the fixed 340px). 7 new tests (`test/batch15_command_ui_test.dart`) → **129/129**, analyze 146 infos / 0 errors / 0 warnings; app rebuilt + restarted |
+| P69 round 2 (UI pass, 2026-10-25/26) | `e9dfe59` `d64e642` `863c540` `45059a7` `d25c49e` `80ac937` `c23dc0f` `6a9c4ec` `52bdfb6` | **The owner's Commande + Gestion UI pass**, split into reviewable commits: (1) `e9dfe59` deps (objectbox_generator 4.3.1, analyzer pinned 8.3.0 — build_runner hang fix), (2) `d64e642` **category icons end to end** (`Category.iconName` ObjectBox field, `widgets/category_icons.dart` glyph palette, backup/restore keeps the glyph), (3) `863c540` error snackbar deferred a frame when raised during build, (4) `45059a7` shell wires the **Commande rail toggle** (animated 72px rail wipe; batch14 PIN keypad scoped to its dialog), (5) `d25c49e` **Suppléments move into the product area** — breadcrumb popup replaced by the in-place view (mint canvas, dedicated extras grid with ×N badges, sticky Terminer), `addExtraToLine` API + Option B (extras never merge), ProductCard gains compact/badge + category/long-press slots, (6) `80ac937` **cart line card redesign** — 80px thumb with gradient qty bar [−][n][+], tap = expand extras rows, pinned total both states, ⚙ extras chip with count badge, (7) `c23dc0f` **Commande filter cards + hide-on-scroll + order note** — pills → 150px image cards with live "N produits" counts, row collapses via AnimatedSize while the grid scrolls (never in Suppléments/note), inline order note printed on the ticket, wheel + mouse-drag pan, (8) `6a9c4ec` **Gestion rebuild** — centered icon⇒text tabs, category filter cards, tap=edit / hold=select with multi-select + PIN-guarded bulk delete, big image category cards, icon picker; search + Réordonner removed (`product_item.dart` deleted), (9) `52bdfb6` dead cart-shake removed. 29 new tests across `extras_mode_test`, `cart_line_card_test`, `gestion_grid_test`, `batch16_category_icons_test` → **158/158**, analyze 0 errors / 0 warnings |
 | Earlier (pre-batch, security/DB) | per Decisions log in PROBLEMS.md | P01 ⚠️ keep · P02 ✅ · P03 ✅ (dev panel PIN 9999) · P04 ✅ (PIN-gated maintenance) · P05 ⚠️ by design · P06 ✅ · P07 ✅ (desktop DB in %LOCALAPPDATA%) · P08 ✅ fail-closed activation · P09 ⚠️ · P10 ⚠️ (owner must back up debug.keystore) · P11 ❌ not a problem · P12 ✅ transactions · P59 ✅ category dropdown crash |
 
 ## 4. What's NEXT (in order)
@@ -202,6 +203,31 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    inside one category to reorder (works) → on "Tous" dragging must do
    nothing → a phone-width window keeps the bottom drawer (rounded top
    + handle, white inside).
+
+   **P69 round 2 (Commande cards + note + Suppléments + Gestion) quick check:**
+   open the app → Commande opens on "Tous" with a row of **photo filter
+   cards** (48px image + name + "N produits") → scroll the product grid down
+   a little → the card row **slides away**, scroll back to the top → it
+   returns → add 2 products to the cart → each line is a **card with the
+   photo on the left** (a [−][n][+] bar over its bottom): tap ± → quantity
+   changes without opening anything, tap the card → it **expands** to show
+   the extras rows (× to remove one), tap again → collapses, the total stays
+   pinned bottom-right → tap the **⚙ badge** (top-right of the card) → the
+   product area becomes **Suppléments** (mint canvas, "Suppléments · name"
+   title, sticky **Terminer**) → tap an extra → it lands on that line with
+   an ×N badge (adding it to another line keeps them **separate** — no
+   merging) → **Terminer** → back to products → tap **Note** (right of the
+   card row) → type → the note prints on the ticket, clearing it empties the
+   field → **Tous** returns everything. In **Gestion**: two big centered
+   tabs **[Produits] [Catégories]** → the same photo filter cards under them
+   → **tap a product = edit**, **hold a product = select mode** → tap 2-3
+   more → the bar counts them → delete → admin PIN → gone together → hold a
+   **category card** → select → delete → PIN → (a category with products is
+   refused **before** the PIN with the count message) → **Catégories** tab
+   shows **big image cards** → edit one → the **icon picker** (pick a glyph,
+   it shows on the Commande filter cards too). The **Sauvegarde** icon is
+   top-right (tooltip only, no label); export → import on a test device →
+   category icons survive.
 2. **After the owner's UI/UX session: build a fresh APK** (recipe §6) — the
    current `Documents\Easify-v3.0.0.apk` predates his UI changes and stays
    only as the interim build. He installs the fresh one on a tablet that
@@ -216,19 +242,16 @@ about them (question inlined in section 4). 8 new tests (`test/batch7_categories
    on another machine**), P46 (repository layer drift — recommend defer), P48
    (pointycastle override in license path — keep, owner decided). ~~P21~~ done
    in batch 7, ~~P40~~ done in batch 9.
-4. **Section D UI items — the owner's own pass, SECTION BY SECTION, starting
-   with Settings** (his call 2026-10-21). ~~Settings = batch 11 (P65)~~ done:
-   6 tabs, no yellow, icons + texts unified. Remaining: **P38** (teal theme —
-   the yellow removal already committed him to teal; decide keep vs swap; all
-   colours live in `theme/app_colors.dart`, one-file swap),
-   **P39** (order-screen card/cart sizes back to spec), **P41** (image
-   `errorBuilder` fallback on product/category cards), **P58** (tap-to-select
-   products, no long-press; multi-select delete proposed — design not yet
-   approved). ~~P25~~ done in batch 8 (correctness, not design); ~~P40~~ done
-   in batch 9 (English leaks; `.arb` multi-language skipped — French-only
-   market). Note from P51: if the owner ever wants fancy fonts offline on
-   tablets, bundle google_fonts TTFs as assets (needs a yes). After the pass:
-   fresh Windows build + fresh APK (§6).
+4. **Section D UI items — CLOSED 2026-10-26.** ~~Settings = batch 11 (P65)~~
+   done earlier; ~~P25~~ batch 8; ~~P40~~ batch 9. The P69 round 2 (see §3)
+   finished the rest: ~~**P38**~~ teal stays (decided — the whole round was
+   built and approved in teal), ~~**P39**~~ sizes redefined by the owner's own
+   layout (140px/0.78 product cards, 150px filter cards, 80px cart thumbs),
+   ~~**P41**~~ every image card falls back to the category glyph, ~~**P58**~~
+   hold = select, now multi-select with PIN-guarded bulk delete. Only leftover
+   follow-up: after the owner's eyes on this round, fresh Windows build +
+   fresh APK (§6). Note from P51: if he ever wants fancy fonts offline on
+   tablets, bundle google_fonts TTFs as assets (needs a yes).
 
 ## 5. Per-batch definition of done
 

@@ -71,6 +71,16 @@ rebuilt where it mattered:
 - **Categories never lose their products** — renaming a category carries its
   products along, a category still in use can't be deleted, and editing keeps its
   place in the list.
+- **Order screen rebuilt around images** — category pills are now big photo
+  cards with live product counts that slide away while you scroll the grid and
+  return at the top. Suppléments open right inside the product area (no popup),
+  a one-line order note prints on the ticket, and every cart line is a card
+  with a photo, a quantity bar on the thumbnail and expandable extras rows.
+- **Gestion, two clear tabs** — Produits and Catégories under one big centered
+  switcher: category filter cards, a category icon picker (icons show on the
+  order cards too and survive backups), tap a product to edit it, hold to
+  select several and delete them in one PIN-guarded step, and big photo cards
+  for the categories themselves.
 - **Identified correctly** — the app now ships as version **3.0.0** (build
   30000), with 5 unused packages removed.
 
