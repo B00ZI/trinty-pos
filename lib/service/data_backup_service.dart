@@ -255,12 +255,15 @@ class DataBackupService {
               _importPartyTiers(data['partyTiers'] as List, tierIds);
         }
         if (data['gameSessions'] is List) {
-          result['gameSessions'] = _importGameSessions(data['gameSessions']
-              as List, orderIds, postIds, tierIds, userIds);
+          result['gameSessions'] = _importGameSessions(
+              data['gameSessions'] as List,
+              orderIds,
+              postIds,
+              tierIds,
+              userIds);
         }
         if (data['storeConfig'] is Map) {
-          result['settings'] =
-              _importStoreConfig(data['storeConfig'] as Map);
+          result['settings'] = _importStoreConfig(data['storeConfig'] as Map);
         }
         if (data['printerConfigs'] is List) {
           result['printerConfigs'] =
@@ -286,8 +289,7 @@ class DataBackupService {
       if (item is! Map) continue;
       final name = (item['name'] as String? ?? '').trim();
       if (name.isEmpty) continue;
-      final existing = _findByNormalized(
-          box.getAll(), name, (c) => c.name);
+      final existing = _findByNormalized(box.getAll(), name, (c) => c.name);
       if (existing != null) {
         // Merge by name (v1 rule) — the local id wins so product links and
         // the category sort stay valid.
@@ -295,8 +297,9 @@ class DataBackupService {
           id: existing.id,
           name: name,
           imageUrl: item['imageUrl'] as String?,
-          displayOrder: (item['displayOrder'] as num?)?.toInt() ??
-              existing.displayOrder,
+          iconName: item['iconName'] as String?,
+          displayOrder:
+              (item['displayOrder'] as num?)?.toInt() ?? existing.displayOrder,
         ));
       } else {
         // Fresh row: ObjectBox assigns the id (explicit ids are only
@@ -305,6 +308,7 @@ class DataBackupService {
           id: 0,
           name: name,
           imageUrl: item['imageUrl'] as String?,
+          iconName: item['iconName'] as String?,
           displayOrder: (item['displayOrder'] as num?)?.toInt() ?? 0,
         ));
       }
@@ -322,8 +326,7 @@ class DataBackupService {
       final name = (json['name'] as String? ?? '').trim();
       if (name.isEmpty) continue;
       final oldId = (json['id'] as num?)?.toInt() ?? 0;
-      final existing =
-          _findByNormalized(box.getAll(), name, (p) => p.name);
+      final existing = _findByNormalized(box.getAll(), name, (p) => p.name);
       final p = Product.fromJson(json);
       p.name = name;
       if (existing != null) {
@@ -351,8 +354,7 @@ class DataBackupService {
       // Never two users with the same name (P30) — and the LOCAL pin wins,
       // so importing can never lock the staff out of their own tablet. The
       // orders of a skipped user still find their seller through the map.
-      final existing =
-          _findByNormalized(box.getAll(), name, (u) => u.name);
+      final existing = _findByNormalized(box.getAll(), name, (u) => u.name);
       if (existing != null) {
         if (oldId != 0) ids[oldId] = existing.id;
         continue;
@@ -418,8 +420,7 @@ class DataBackupService {
             productName: raw['productName'] as String?,
           );
           final productId = (raw['productId'] as num?)?.toInt();
-          final localProduct =
-              productId == null ? null : productIds[productId];
+          final localProduct = productId == null ? null : productIds[productId];
           if (localProduct != null) line.product.targetId = localProduct;
           if (raw['extraProductIds'] is List) {
             // Extras are re-linked through the products that were just
@@ -427,8 +428,7 @@ class DataBackupService {
             // old-format lines (P15/P22 read the live product as fallback).
             for (final e in raw['extraProductIds'] as List) {
               final extraId = (e as num?)?.toInt();
-              final localExtra =
-                  extraId == null ? null : productIds[extraId];
+              final localExtra = extraId == null ? null : productIds[extraId];
               final extraProduct = localExtra == null
                   ? null
                   : _objectBox.productBox.get(localExtra);
@@ -481,9 +481,8 @@ class DataBackupService {
       final dateMs = (item['date'] as num?)?.toInt();
       if (dateMs == null) continue;
       // One float per business day by design — same day = already here.
-      final duplicate = box
-          .getAll()
-          .any((f) => f.date.millisecondsSinceEpoch == dateMs);
+      final duplicate =
+          box.getAll().any((f) => f.date.millisecondsSinceEpoch == dateMs);
       if (duplicate) continue;
       final record = DailyFunds(
         date: DateTime.fromMillisecondsSinceEpoch(dateMs),
@@ -585,15 +584,15 @@ class DataBackupService {
         // order map — a restored session without it would count the same
         // game sale twice. No mapped order (orders not in the file) → the
         // session simply carries its own revenue, still counted once.
-        relatedOrderId: orderIds[(item['relatedOrderId'] as num?)?.toInt() ?? 0],
+        relatedOrderId:
+            orderIds[(item['relatedOrderId'] as num?)?.toInt() ?? 0],
         isLimitedDuration: item['isLimitedDuration'] == true,
         limitedDurationMinutes:
             (item['limitedDurationMinutes'] as num?)?.toInt() ?? 0,
       );
       if (localPost != null) session.post.targetId = localPost;
       if (localTier != null) session.tier.targetId = localTier;
-      final attributed =
-          (item['attributedUserId'] as num?)?.toInt();
+      final attributed = (item['attributedUserId'] as num?)?.toInt();
       final localUser = attributed == null ? null : userIds[attributed];
       if (localUser != null) session.attributedUserId = localUser;
       box.put(session);
@@ -605,8 +604,7 @@ class DataBackupService {
   int _importStoreConfig(Map item) {
     final box = _objectBox.storeConfigBox;
     final existing = box.getAll();
-    final target =
-        existing.isNotEmpty ? existing.first : StoreConfig(id: 0);
+    final target = existing.isNotEmpty ? existing.first : StoreConfig(id: 0);
     target.storeName = item['storeName'] as String?;
     target.storePhone = item['storePhone'] as String?;
     target.storeLogoPath = item['storeLogoPath'] as String?;
@@ -638,9 +636,9 @@ class DataBackupService {
       final ipAddress = item['ipAddress'] as String? ?? '';
       if (ipAddress.isEmpty) continue;
       // One printer per IP — the local config for that printer stays.
-      final duplicate = box
-          .getAll()
-          .any((c) => c.ipAddress == ipAddress && c.port == (item['port'] as num?)?.toInt());
+      final duplicate = box.getAll().any((c) =>
+          c.ipAddress == ipAddress &&
+          c.port == (item['port'] as num?)?.toInt());
       if (duplicate) continue;
       box.put(PrinterConfig(
         id: 0,

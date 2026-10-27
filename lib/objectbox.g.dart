@@ -385,7 +385,7 @@ final _entities = <obx_int.ModelEntity>[
   obx_int.ModelEntity(
     id: const obx_int.IdUid(9, 2621355858066362497),
     name: 'Category',
-    lastPropertyId: const obx_int.IdUid(4, 6107928378652126699),
+    lastPropertyId: const obx_int.IdUid(5, 5468846485532008839),
     flags: 0,
     properties: <obx_int.ModelProperty>[
       obx_int.ModelProperty(
@@ -410,6 +410,12 @@ final _entities = <obx_int.ModelEntity>[
         id: const obx_int.IdUid(4, 6107928378652126699),
         name: 'displayOrder',
         type: 6,
+        flags: 0,
+      ),
+      obx_int.ModelProperty(
+        id: const obx_int.IdUid(5, 5468846485532008839),
+        name: 'iconName',
+        type: 9,
         flags: 0,
       ),
     ],
@@ -535,7 +541,7 @@ final _entities = <obx_int.ModelEntity>[
         name: 'postId',
         type: 11,
         flags: 520,
-        indexId: const obx_int.IdUid(33, 5546063407232529744),
+        indexId: const obx_int.IdUid(35, 4995242370452794792),
         relationTarget: 'GamePost',
       ),
       obx_int.ModelProperty(
@@ -543,7 +549,7 @@ final _entities = <obx_int.ModelEntity>[
         name: 'tierId',
         type: 11,
         flags: 520,
-        indexId: const obx_int.IdUid(34, 3853204177717943535),
+        indexId: const obx_int.IdUid(36, 4973836238201033197),
         relationTarget: 'PartyTier',
       ),
       obx_int.ModelProperty(
@@ -707,7 +713,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
   final model = obx_int.ModelInfo(
     entities: _entities,
     lastEntityId: const obx_int.IdUid(15, 669046788345874073),
-    lastIndexId: const obx_int.IdUid(34, 3853204177717943535),
+    lastIndexId: const obx_int.IdUid(36, 4973836238201033197),
     lastRelationId: const obx_int.IdUid(3, 14140742415403822),
     lastSequenceId: const obx_int.IdUid(0, 0),
     retiredEntityUids: const [8743093086059233857],
@@ -742,6 +748,8 @@ obx_int.ModelDefinition getObjectBoxModel() {
       8937767329437406784,
       2896774869655939012,
       6705516254011556803,
+      5546063407232529744,
+      3853204177717943535,
     ],
     retiredPropertyUids: const [
       7625330162759834078,
@@ -772,14 +780,15 @@ obx_int.ModelDefinition getObjectBoxModel() {
       },
       objectToFB: (Product object, fb.Builder fbb) {
         final nameOffset = fbb.writeString(object.name);
-        final categoryOffset =
-            object.category == null ? null : fbb.writeString(object.category!);
-        final descriptionOffset =
-            object.description == null
-                ? null
-                : fbb.writeString(object.description!);
-        final imageUrlOffset =
-            object.imageUrl == null ? null : fbb.writeString(object.imageUrl!);
+        final categoryOffset = object.category == null
+            ? null
+            : fbb.writeString(object.category!);
+        final descriptionOffset = object.description == null
+            ? null
+            : fbb.writeString(object.description!);
+        final imageUrlOffset = object.imageUrl == null
+            ? null
+            : fbb.writeString(object.imageUrl!);
         fbb.startTable(13);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, nameOffset);
@@ -848,23 +857,20 @@ obx_int.ModelDefinition getObjectBoxModel() {
     OrderItem: obx_int.EntityDefinition<OrderItem>(
       model: _entities[1],
       toOneRelations: (OrderItem object) => [object.product],
-      toManyRelations:
-          (OrderItem object) => {
-            obx_int.RelInfo<OrderItem>.toMany(3, object.id): object.extras,
-          },
+      toManyRelations: (OrderItem object) => {
+        obx_int.RelInfo<OrderItem>.toMany(3, object.id): object.extras,
+      },
       getId: (OrderItem object) => object.id,
       setId: (OrderItem object, int id) {
         object.id = id;
       },
       objectToFB: (OrderItem object, fb.Builder fbb) {
-        final extraQuantitiesJsonOffset =
-            object.extraQuantitiesJson == null
-                ? null
-                : fbb.writeString(object.extraQuantitiesJson!);
-        final productNameOffset =
-            object.productName == null
-                ? null
-                : fbb.writeString(object.productName!);
+        final extraQuantitiesJsonOffset = object.extraQuantitiesJson == null
+            ? null
+            : fbb.writeString(object.extraQuantitiesJson!);
+        final productNameOffset = object.productName == null
+            ? null
+            : fbb.writeString(object.productName!);
         fbb.startTable(7);
         fbb.addInt64(0, object.id);
         fbb.addInt64(1, object.product.targetId);
@@ -986,10 +992,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
     Order: obx_int.EntityDefinition<Order>(
       model: _entities[3],
       toOneRelations: (Order object) => [object.user],
-      toManyRelations:
-          (Order object) => {
-            obx_int.RelInfo<Order>.toMany(2, object.id): object.items,
-          },
+      toManyRelations: (Order object) => {
+        obx_int.RelInfo<Order>.toMany(2, object.id): object.items,
+      },
       getId: (Order object) => object.id,
       setId: (Order object, int id) {
         object.id = id;
@@ -1154,22 +1159,18 @@ obx_int.ModelDefinition getObjectBoxModel() {
         object.id = id;
       },
       objectToFB: (StoreConfig object, fb.Builder fbb) {
-        final storeNameOffset =
-            object.storeName == null
-                ? null
-                : fbb.writeString(object.storeName!);
-        final storeLogoPathOffset =
-            object.storeLogoPath == null
-                ? null
-                : fbb.writeString(object.storeLogoPath!);
-        final storePhoneOffset =
-            object.storePhone == null
-                ? null
-                : fbb.writeString(object.storePhone!);
-        final wifiPasswordOffset =
-            object.wifiPassword == null
-                ? null
-                : fbb.writeString(object.wifiPassword!);
+        final storeNameOffset = object.storeName == null
+            ? null
+            : fbb.writeString(object.storeName!);
+        final storeLogoPathOffset = object.storeLogoPath == null
+            ? null
+            : fbb.writeString(object.storeLogoPath!);
+        final storePhoneOffset = object.storePhone == null
+            ? null
+            : fbb.writeString(object.storePhone!);
+        final wifiPasswordOffset = object.wifiPassword == null
+            ? null
+            : fbb.writeString(object.wifiPassword!);
         final surgeProductIdsOffset = fbb.writeListInt64(
           object.surgeProductIds,
         );
@@ -1278,13 +1279,18 @@ obx_int.ModelDefinition getObjectBoxModel() {
       },
       objectToFB: (Category object, fb.Builder fbb) {
         final nameOffset = fbb.writeString(object.name);
-        final imageUrlOffset =
-            object.imageUrl == null ? null : fbb.writeString(object.imageUrl!);
-        fbb.startTable(5);
+        final imageUrlOffset = object.imageUrl == null
+            ? null
+            : fbb.writeString(object.imageUrl!);
+        final iconNameOffset = object.iconName == null
+            ? null
+            : fbb.writeString(object.iconName!);
+        fbb.startTable(6);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, nameOffset);
         fbb.addOffset(2, imageUrlOffset);
         fbb.addInt64(3, object.displayOrder);
+        fbb.addOffset(4, iconNameOffset);
         fbb.finish(fbb.endTable());
         return object.id;
       },
@@ -1303,6 +1309,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final imageUrlParam = const fb.StringReader(
           asciiOptimization: true,
         ).vTableGetNullable(buffer, rootOffset, 8);
+        final iconNameParam = const fb.StringReader(
+          asciiOptimization: true,
+        ).vTableGetNullable(buffer, rootOffset, 12);
         final displayOrderParam = const fb.Int64Reader().vTableGet(
           buffer,
           rootOffset,
@@ -1313,6 +1322,7 @@ obx_int.ModelDefinition getObjectBoxModel() {
           id: idParam,
           name: nameParam,
           imageUrl: imageUrlParam,
+          iconName: iconNameParam,
           displayOrder: displayOrderParam,
         );
 
@@ -1363,10 +1373,12 @@ obx_int.ModelDefinition getObjectBoxModel() {
       },
       objectToFB: (AppUser object, fb.Builder fbb) {
         final nameOffset = fbb.writeString(object.name);
-        final pinOffset =
-            object.pin == null ? null : fbb.writeString(object.pin!);
-        final pinSaltOffset =
-            object.pinSalt == null ? null : fbb.writeString(object.pinSalt!);
+        final pinOffset = object.pin == null
+            ? null
+            : fbb.writeString(object.pin!);
+        final pinSaltOffset = object.pinSalt == null
+            ? null
+            : fbb.writeString(object.pinSalt!);
         fbb.startTable(7);
         fbb.addInt64(0, object.id);
         fbb.addOffset(1, nameOffset);
@@ -1518,10 +1530,9 @@ obx_int.ModelDefinition getObjectBoxModel() {
         final startTimeParam = DateTime.fromMillisecondsSinceEpoch(
           const fb.Int64Reader().vTableGet(buffer, rootOffset, 16, 0),
         );
-        final endTimeParam =
-            endTimeValue == null
-                ? null
-                : DateTime.fromMillisecondsSinceEpoch(endTimeValue);
+        final endTimeParam = endTimeValue == null
+            ? null
+            : DateTime.fromMillisecondsSinceEpoch(endTimeValue);
         final statusParam = const fb.Int64Reader().vTableGet(
           buffer,
           rootOffset,
@@ -1938,6 +1949,11 @@ class Category_ {
   /// See [Category.displayOrder].
   static final displayOrder = obx.QueryIntegerProperty<Category>(
     _entities[7].properties[3],
+  );
+
+  /// See [Category.iconName].
+  static final iconName = obx.QueryStringProperty<Category>(
+    _entities[7].properties[4],
   );
 }
 
