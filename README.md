@@ -83,8 +83,10 @@ rebuilt where it mattered:
   for the categories themselves.
 - **History and Games reworked** — Histoire gets a tiny invoice-number input
   (type `45` → only the matching cards, searched across **all** days; clear it
-  → the normal day view), compact order cards (about half the height, icon
-  actions), and the "Aujourd'hui" button is now a floating pill at the bottom
+  → the normal day view), compact order cards (about half the height —
+  actions in the top-right corner with a labeled print button, the total in
+  the bottom-right corner, and deleting always asks first), and the
+  "Aujourd'hui" button is now a floating pill at the bottom
   center — the header never changes shape when you browse older days. Jeux
   lost its empty top bar inside the app and gained modern cards: white with a
   colored border per state (teal free, amber running, blue prepaid), a status
