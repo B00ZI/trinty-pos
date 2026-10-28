@@ -647,8 +647,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _buildOrderCard(order_model.Order order) {
-    // P70: compact card — number + badges + total on one line, a single
-    // muted meta line, a tighter articles box, and icon-only actions.
+    // P70: compact card — actions (print = icon+text, edit/delete = icons)
+    // in the TOP-right, one muted meta line, a tighter articles box, and the
+    // total alone in the BOTTOM-right corner.
+    final total = order.items
+        .fold<double>(0, (sum, item) => sum + calculateItemTotal(item))
+        .toStringAsFixed(2);
     return Card(
       elevation: 0,
       margin: const EdgeInsets.symmetric(
@@ -686,12 +690,57 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                   ),
                 ),
                 const SizedBox(width: AppSpacing.space2),
-                Text(
-                  '${order.items.fold<double>(0, (sum, item) => sum + calculateItemTotal(item)).toStringAsFixed(2)} DH',
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16,
-                      color: AppColors.success),
+                // P70: the actions live in the TOP-right corner — print as
+                // icon+text (the one people actually read), edit/delete as
+                // plain icons.
+                OutlinedButton.icon(
+                  onPressed:
+                      order.isDeleted ? null : () => _printOrder(order),
+                  icon: const Icon(Icons.print_outlined, size: 15),
+                  label: const Text('Imprimer',
+                      style: TextStyle(
+                          fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.primary,
+                    disabledForegroundColor: AppColors.ink4,
+                    side: BorderSide(
+                        color: order.isDeleted
+                            ? AppColors.surface3
+                            : AppColors.primary),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.space2 + 2),
+                    minimumSize: const Size(0, 30),
+                    visualDensity: VisualDensity.compact,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: AppRadius.rMd),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.space2),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                  ),
+                  iconSize: 19,
+                  color: AppColors.primary,
+                  disabledColor: AppColors.ink4,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed:
+                      order.isDeleted ? null : () => _editOrder(order),
+                  tooltip: 'Modifier',
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                  ),
+                  iconSize: 19,
+                  color: AppColors.danger,
+                  disabledColor: AppColors.ink4,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed:
+                      order.isDeleted ? null : () => _deleteOrder(order),
+                  tooltip: 'Supprimer',
                 ),
               ],
             ),
@@ -757,47 +806,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.space1),
+            const SizedBox(height: AppSpacing.space2),
+            // P70: the total sits alone in the BOTTOM-right corner.
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                IconButton(
-                  style: IconButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(30, 30),
-                  ),
-                  iconSize: 19,
-                  color: AppColors.primary,
-                  disabledColor: AppColors.ink4,
-                  icon: const Icon(Icons.edit_outlined),
-                  onPressed: order.isDeleted ? null : () => _editOrder(order),
-                  tooltip: 'Modifier',
-                ),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(30, 30),
-                  ),
-                  iconSize: 19,
-                  color: AppColors.danger,
-                  disabledColor: AppColors.ink4,
-                  icon: const Icon(Icons.delete_outline),
-                  onPressed:
-                      order.isDeleted ? null : () => _deleteOrder(order),
-                  tooltip: 'Supprimer',
-                ),
-                IconButton(
-                  style: IconButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(30, 30),
-                  ),
-                  iconSize: 19,
-                  color: AppColors.ink2,
-                  disabledColor: AppColors.ink4,
-                  icon: const Icon(Icons.print_outlined),
-                  onPressed:
-                      order.isDeleted ? null : () => _printOrder(order),
-                  tooltip: 'Imprimer',
+                Text(
+                  '$total DH',
+                  style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 17,
+                      color: AppColors.success),
                 ),
               ],
             ),
