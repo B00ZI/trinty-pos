@@ -398,36 +398,42 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            Container(
-              height: 56,
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
-              decoration: const BoxDecoration(
-                color: AppColors.surface0,
-                border: Border(bottom: BorderSide(color: AppColors.surface3, width: 1)),
-              ),
-              child: Row(
-                children: [
-                  if (widget.showBackButton)
+            // P70: inside the shell the old 56px bar only repeated the
+            // title — the rail already says where you are. Keep a bar only
+            // when pushed standalone (there the back arrow is needed).
+            if (widget.showBackButton)
+              Container(
+                height: 56,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.space4),
+                decoration: const BoxDecoration(
+                  color: AppColors.surface0,
+                  border: Border(
+                      bottom: BorderSide(color: AppColors.surface3, width: 1)),
+                ),
+                child: Row(
+                  children: [
                     IconButton(
-                      icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 18),
+                      icon: const Icon(Icons.arrow_back_ios_new_rounded,
+                          size: 18),
                       color: AppColors.ink0,
                       onPressed: () => context.pop(),
                     ),
-                  const SizedBox(width: AppSpacing.space2),
-                  const Expanded(
-                    child: Text(
-                      'Postes de Jeu',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w700,
-                        color: AppColors.ink0,
-                        letterSpacing: -0.3,
+                    const SizedBox(width: AppSpacing.space2),
+                    const Expanded(
+                      child: Text(
+                        'Postes de Jeu',
+                        style: TextStyle(
+                          fontSize: 16,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.ink0,
+                          letterSpacing: -0.3,
+                        ),
                       ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: StreamBuilder<List<GamePost>>(
         stream: ref.read(objectBoxProvider).gamePostBox
