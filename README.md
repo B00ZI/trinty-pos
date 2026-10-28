@@ -81,6 +81,14 @@ rebuilt where it mattered:
   order cards too and survive backups), tap a product to edit it, hold to
   select several and delete them in one PIN-guarded step, and big photo cards
   for the categories themselves.
+- **History and Games reworked** — Histoire gets a tiny invoice-number input
+  (type `45` → only the matching cards, searched across **all** days; clear it
+  → the normal day view), compact order cards (about half the height, icon
+  actions), and the "Aujourd'hui" button is now a floating pill at the bottom
+  center — the header never changes shape when you browse older days. Jeux
+  lost its empty top bar inside the app and gained modern cards: white with a
+  colored border per state (teal free, amber running, blue prepaid), a status
+  chip, a teal icon tile, and a big steady timer.
 - **Identified correctly** — the app now ships as version **3.0.0** (build
   30000), with 5 unused packages removed.
 
