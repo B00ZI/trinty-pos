@@ -38,6 +38,11 @@ class HistoryScreen extends ConsumerStatefulWidget {
 
 class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   late final Box<order_model.Order> _orderBox;
+  // P70: tiny invoice-number search. Not a big search bar — a compact
+  // numeric input in the top bar; while it has text, the feed searches
+  // ACROSS ALL DAYS (you know the number, not the day).
+  final TextEditingController _searchController = TextEditingController();
+  bool get _isSearching => _searchController.text.trim().isNotEmpty;
   bool _showDeletedOrders = false;
   DateTime _selectedBusinessDay = DateTime.now();
   StoreConfig _config = StoreConfig();
@@ -51,6 +56,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
     final ob = ref.read(objectBoxProvider);
     _orderBox = ob.store.box<order_model.Order>();
     _snapToToday();
+  }
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
   }
 
   /// The business day that "today" is right now (P63).
@@ -101,9 +112,17 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Stream<List<GameSession>> _getGameSessionsStream() {
+    final ob = ref.read(objectBoxProvider);
+    // P70: searching a number looks across ALL days — the day filter only
+    // applies to normal browsing.
+    if (_isSearching) {
+      return ob.gameSessionBox
+          .query()
+          .watch(triggerImmediately: true)
+          .map((q) => q.find());
+    }
     final range =
         BusinessDayHelper.getBusinessDayRange(_selectedBusinessDay, _config);
-    final ob = ref.read(objectBoxProvider);
     // P28: end-exclusive — between() is inclusive and would double-count
     // a session landing exactly on the day boundary into two days.
     return ob.gameSessionBox
@@ -114,6 +133,13 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Stream<List<order_model.Order>> _getOrdersStream() {
+    // P70: searching a number looks across ALL days (see above).
+    if (_isSearching) {
+      return _orderBox
+          .query()
+          .watch(triggerImmediately: true)
+          .map((q) => q.find());
+    }
     final range =
         BusinessDayHelper.getBusinessDayRange(_selectedBusinessDay, _config);
     // P28: end-exclusive, same rule as above.
@@ -186,6 +212,58 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                             _selectedBusinessDay = date;
                           });
                         },
+                      ),
+                    ),
+                    // P70: tiny invoice-number input — NOT a big search bar.
+                    // With text it searches across all days; cleared, the
+                    // normal day feed is back.
+                    Padding(
+                      padding: const EdgeInsets.only(left: AppSpacing.space2),
+                      child: SizedBox(
+                        width: 150,
+                        child: TextField(
+                          controller: _searchController,
+                          keyboardType: TextInputType.number,
+                          onChanged: (_) => setState(() {}),
+                          style: const TextStyle(
+                              fontSize: 13, color: AppColors.ink0),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            hintText: 'N° facture',
+                            hintStyle: const TextStyle(
+                                fontSize: 12.5, color: AppColors.ink4),
+                            prefixIcon: const Icon(Icons.search_rounded,
+                                size: 16, color: AppColors.ink4),
+                            suffixIcon: _isSearching
+                                ? IconButton(
+                                    icon: const Icon(Icons.close_rounded,
+                                        size: 14, color: AppColors.ink3),
+                                    tooltip: 'Effacer',
+                                    onPressed: () {
+                                      _searchController.clear();
+                                      setState(() {});
+                                    },
+                                  )
+                                : null,
+                            contentPadding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.space2,
+                                vertical: AppSpacing.space2),
+                            filled: true,
+                            fillColor: AppColors.surface1,
+                            enabledBorder: OutlineInputBorder(
+                              borderRadius: AppRadius.rMd,
+                              borderSide: const BorderSide(
+                                  color: AppColors.surface3),
+                            ),
+                            focusedBorder: OutlineInputBorder(
+                              borderRadius: AppRadius.rMd,
+                              borderSide: const BorderSide(
+                                  color: AppColors.primary, width: 1.5),
+                            ),
+                            border: OutlineInputBorder(
+                                borderRadius: AppRadius.rMd),
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -343,15 +421,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
 
             final List<dynamic> combined = [];
 
+            // P70: with a number typed, keep only the cards that match an
+            // order number (or a party number).
+            final String query = _searchController.text.trim();
+
             final filteredOrders = _showDeletedOrders
                 ? orders
                 : orders.where((o) => !o.isDeleted).toList();
-            combined.addAll(filteredOrders);
+            combined.addAll(query.isEmpty
+                ? filteredOrders
+                : filteredOrders
+                    .where((o) => o.orderNumber.toString().contains(query))
+                    .toList());
 
             final unlinkedSessions = sessions
                 .where((s) => s.relatedOrderId == null || s.relatedOrderId == 0)
                 .toList();
-            combined.addAll(unlinkedSessions);
+            combined.addAll(query.isEmpty
+                ? unlinkedSessions
+                : unlinkedSessions
+                    .where((s) => s.partyNumber.toString().contains(query))
+                    .toList());
 
             combined.sort((a, b) {
               final DateTime timeA = (a is order_model.Order)
@@ -368,12 +458,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(Icons.inbox_outlined,
-                        size: 56, color: AppColors.ink4),
+                    Icon(
+                        query.isEmpty
+                            ? Icons.inbox_outlined
+                            : Icons.search_off_outlined,
+                        size: 56,
+                        color: AppColors.ink4),
                     const SizedBox(height: AppSpacing.space3),
-                    const Text(
-                      'Aucune activité pour cette journée',
-                      style: TextStyle(
+                    Text(
+                      query.isEmpty
+                          ? 'Aucune activité pour cette journée'
+                          : 'Aucun résultat pour « $query »',
+                      style: const TextStyle(
                         color: AppColors.ink3,
                         fontSize: 15,
                       ),
