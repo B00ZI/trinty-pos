@@ -462,9 +462,12 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
 
               return LayoutBuilder(
                 builder: (context, constraints) {
-                  final crossAxisCount = constraints.maxWidth < 600
+                  // P70: wider breakpoints than the old 600/900 — the
+                  // redesigned cards (chip + icon tile + timer) would
+                  // overflow in squashed 4-up tiles.
+                  final crossAxisCount = constraints.maxWidth < 780
                       ? 2
-                      : constraints.maxWidth < 900
+                      : constraints.maxWidth < 1200
                           ? 3
                           : 4;
 
@@ -472,7 +475,7 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
                     padding: const EdgeInsets.all(AppSpacing.space4),
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: crossAxisCount,
-                      childAspectRatio: 1.2,
+                      childAspectRatio: 1.15,
                       crossAxisSpacing: AppSpacing.space4,
                       mainAxisSpacing: AppSpacing.space4,
                     ),
@@ -486,16 +489,20 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
                           (session.isLimitedDuration ||
                               session.relatedOrderId != null);
 
-                      final Color color = isPrepaid
+                      // P70: state colors — free = teal (the brand), busy =
+                      // amber, prepaid = info. The card itself is white with
+                      // a colored BORDER, like the Gestion/Commande cards.
+                      final Color accent = isPrepaid
+                          ? AppColors.info
+                          : (isBusy ? AppColors.warning : AppColors.primary);
+                      final Color accentLight = isPrepaid
                           ? AppColors.infoLight
                           : (isBusy
                               ? AppColors.warningLight
-                              : AppColors.successLight);
-                      final Color textColor = isPrepaid
-                          ? AppColors.info
-                          : (isBusy
-                              ? AppColors.warning
-                              : AppColors.success);
+                              : AppColors.primaryLight);
+                      final String statusLabel = isPrepaid
+                          ? 'PRÉPAYÉ'
+                          : (isBusy ? 'EN COURS' : 'DISPONIBLE');
 
                       return StreamBuilder<List<GameSession>>(
                         stream: ref.read(objectBoxProvider).gameSessionBox
@@ -514,107 +521,165 @@ class _GamesScreenState extends ConsumerState<GamesScreen> {
                             onLongPress:
                                 isBusy ? null : () => _showDurationSelection(post),
                             child: Card(
-                              color: color,
-                              elevation: isBusy ? 4 : 1,
+                              color: AppColors.surface0,
+                              elevation: 0,
                               shape: RoundedRectangleBorder(
-                                borderRadius: AppRadius.rMd,
+                                borderRadius: AppRadius.rLg,
+                                side: BorderSide(color: accent, width: 1.5),
                               ),
-                              child: Stack(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(AppSpacing.space3),
-                                    child: Column(
-                                      mainAxisAlignment: MainAxisAlignment.center,
+                              child: Padding(
+                                padding: const EdgeInsets.all(AppSpacing.space3),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                                  children: [
+                                    Row(
                                       children: [
-                                        Text(post.label,
-                                            style: TextStyle(
-                                                fontSize: 18,
-                                                fontWeight: FontWeight.bold,
-                                                color: textColor),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis),
-                                        SizedBox(height: AppSpacing.space1),
-                                        if (isBusy) ...[
-                                          Text('Partie #${session.partyNumber}',
-                                              style: TextStyle(
-                                                  color: textColor, fontSize: 12)),
-                                          SizedBox(height: AppSpacing.space1),
-                                          // P50: these two lines are the only
-                                          // thing on this screen that changes
-                                          // every second — only they rebuild.
-                                          ListenableBuilder(
-                                            listenable: _clockTick,
-                                            builder: (context, _) {
-                                              final Duration shown;
-                                              if (session.isLimitedDuration) {
-                                                final diff = session.startTime
-                                                    .add(Duration(
-                                                        minutes: session
-                                                            .limitedDurationMinutes))
-                                                    .difference(DateTime.now());
-                                                shown = diff.isNegative
-                                                    ? Duration.zero
-                                                    : diff;
-                                              } else {
-                                                shown = DateTime.now()
-                                                    .difference(
-                                                        session.startTime);
-                                              }
-                                              return Column(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  Text(
-                                                    _formatDuration(shown),
-                                                    style: TextStyle(
-                                                      fontSize: 22,
-                                                      fontWeight: FontWeight.bold,
-                                                      color: textColor,
-                                                    ),
-                                                  ),
-                                                  Text(
-                                                      '${session.currentCalculatedPrice.toStringAsFixed(2)} DH',
-                                                      style: TextStyle(
-                                                          color: textColor,
-                                                          fontSize: 14)),
-                                                ],
-                                              );
-                                            },
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: AppSpacing.space2,
+                                              vertical: AppSpacing.space0 + 2),
+                                          decoration: BoxDecoration(
+                                            color: accentLight,
+                                            borderRadius: AppRadius.rFull,
                                           ),
-                                          if (queuedSessions.isNotEmpty)
-                                            Padding(
-                                              padding:
-                                                  const EdgeInsets.only(top: AppSpacing.space1),
-                                              child: Text(
-                                                'Suivant: #${queuedSessions.first.partyNumber}',
-                                                style: TextStyle(
-                                                    fontSize: 10,
-                                                    color:
-                                                        textColor.withOpacity(0.7)),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Container(
+                                                width: 6,
+                                                height: 6,
+                                                decoration: BoxDecoration(
+                                                  color: accent,
+                                                  shape: BoxShape.circle,
+                                                ),
                                               ),
+                                              const SizedBox(
+                                                  width: AppSpacing.space1),
+                                              Text(
+                                                statusLabel,
+                                                style: TextStyle(
+                                                  color: accent,
+                                                  fontSize: 9.5,
+                                                  fontWeight: FontWeight.w700,
+                                                  letterSpacing: 0.4,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const Spacer(),
+                                        if (isBusy)
+                                          IconButton(
+                                            style: IconButton.styleFrom(
+                                              padding: EdgeInsets.zero,
+                                              minimumSize: const Size(26, 26),
                                             ),
-                                        ] else
-                                          Text('DISPONIBLE',
-                                              style: TextStyle(
-                                                  fontWeight: FontWeight.bold,
-                                                  color: textColor,
-                                                  fontSize: 14)),
+                                            iconSize: 19,
+                                            icon: const Icon(
+                                                Icons.add_circle_outline),
+                                            color: accent,
+                                            onPressed: () =>
+                                                _startSession(post, isQueue: true),
+                                            tooltip: 'Ajouter le prochain tour',
+                                          ),
                                       ],
                                     ),
-                                  ),
-                                  if (isBusy)
-                                    Positioned(
-                                      top: AppSpacing.space1,
-                                      right: AppSpacing.space1,
-                                      child: IconButton(
-                                        icon: const Icon(Icons.add_circle_outline,
-                                            size: 20),
-                                        onPressed: () =>
-                                            _startSession(post, isQueue: true),
-                                        tooltip: 'Ajouter le prochain tour',
-                                        color: textColor,
+                                    const Spacer(),
+                                    Center(
+                                      child: Container(
+                                        padding: const EdgeInsets.all(
+                                            AppSpacing.space2 + 2),
+                                        decoration: BoxDecoration(
+                                          color: accentLight,
+                                          borderRadius: AppRadius.rMd,
+                                        ),
+                                        child: Icon(
+                                          Icons.sports_esports_outlined,
+                                          color: accent,
+                                          size: 28,
+                                        ),
                                       ),
                                     ),
-                                ],
+                                    const SizedBox(height: AppSpacing.space2),
+                                    Text(post.label,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                            fontSize: 16,
+                                            fontWeight: FontWeight.bold,
+                                            color: AppColors.ink0),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis),
+                                    const SizedBox(height: AppSpacing.space1),
+                                    if (isBusy) ...[
+                                      // P50: the clock lines are the only
+                                      // thing on this screen that changes
+                                      // every second — only they rebuild.
+                                      ListenableBuilder(
+                                        listenable: _clockTick,
+                                        builder: (context, _) {
+                                          final Duration shown;
+                                          if (session.isLimitedDuration) {
+                                            final diff = session.startTime
+                                                .add(Duration(
+                                                    minutes: session
+                                                        .limitedDurationMinutes))
+                                                .difference(DateTime.now());
+                                            shown = diff.isNegative
+                                                ? Duration.zero
+                                                : diff;
+                                          } else {
+                                            shown = DateTime.now()
+                                                .difference(session.startTime);
+                                          }
+                                          return Column(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                _formatDuration(shown),
+                                                style: TextStyle(
+                                                  fontSize: 25,
+                                                  fontWeight: FontWeight.bold,
+                                                  color: accent,
+                                                  fontFeatures: const [
+                                                    FontFeature.tabularFigures(),
+                                                  ],
+                                                ),
+                                              ),
+                                              Text(
+                                                  '${session.currentCalculatedPrice.toStringAsFixed(2)} DH',
+                                                  style: const TextStyle(
+                                                      color: AppColors.ink2,
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w600)),
+                                            ],
+                                          );
+                                        },
+                                      ),
+                                      const SizedBox(height: AppSpacing.space2),
+                                      Text('Partie #${session.partyNumber}',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: AppColors.ink3)),
+                                      if (queuedSessions.isNotEmpty)
+                                        Text(
+                                          'Suivant: #${queuedSessions.first.partyNumber}',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                              fontSize: 10.5,
+                                              fontWeight: FontWeight.w600,
+                                              color: accent.withOpacity(0.75)),
+                                        ),
+                                    ] else
+                                      Text('Appuyez pour démarrer',
+                                          textAlign: TextAlign.center,
+                                          style: const TextStyle(
+                                              fontSize: 11.5,
+                                              color: AppColors.ink3)),
+                                    const Spacer(),
+                                  ],
+                                ),
                               ),
                             ),
                           );
