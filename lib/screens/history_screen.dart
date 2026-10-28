@@ -188,20 +188,27 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                         },
                       ),
                     ),
-                    // P63: browsing somewhere old is never a trap — one tap
-                    // gets you back to today's business day.
-                    if (_selectedBusinessDay != _todayBusinessDay())
-                      TextButton(
-                        onPressed: () => setState(_snapToToday),
-                        child: const Text("Aujourd'hui"),
-                      ),
                   ],
                 ),
               ),
             ),
           ),
           Expanded(
-            child: _buildUnifiedFeed(),
+            // P70: the "Aujourd'hui" pill floats OVER the feed instead of
+            // living in the top bar, so the bar no longer changes shape
+            // when you browse to an old day.
+            child: Stack(
+              children: [
+                _buildUnifiedFeed(),
+                if (_selectedBusinessDay != _todayBusinessDay())
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: AppSpacing.space4,
+                    child: Center(child: _buildTodayPill()),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -209,6 +216,45 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         onToggleDeleted: _toggleDeletedOrders,
         onPrintBrief: _printDayBrief,
         showDeleted: _showDeletedOrders,
+      ),
+    );
+  }
+
+  /// P70: clean one-tap way back to today's business day — a floating pill
+  /// centered at the bottom of the feed (kept out of the top bar so the
+  /// bar's layout never shifts).
+  Widget _buildTodayPill() {
+    return Material(
+      color: AppColors.surface0,
+      shape: RoundedRectangleBorder(
+        borderRadius: AppRadius.rFull,
+        side: const BorderSide(color: AppColors.primary, width: 1.5),
+      ),
+      elevation: 4,
+      shadowColor: AppColors.ink5.withOpacity(0.35),
+      child: InkWell(
+        borderRadius: AppRadius.rFull,
+        onTap: () => setState(_snapToToday),
+        child: const Padding(
+          padding: EdgeInsets.symmetric(
+              horizontal: AppSpacing.space5, vertical: AppSpacing.space3 - 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.today_outlined, size: 16, color: AppColors.primary),
+              SizedBox(width: AppSpacing.space2),
+              Text(
+                "Aujourd'hui",
+                style: TextStyle(
+                  color: AppColors.primary,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                  letterSpacing: -0.2,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -337,9 +383,18 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               );
             }
 
+            // P70: extra room at the bottom so the floating "Aujourd'hui"
+            // pill never hides the last card.
+            final bool pillVisible =
+                _selectedBusinessDay != _todayBusinessDay();
+
             return ListView.builder(
-              padding: const EdgeInsets.symmetric(
-                  vertical: AppSpacing.space2, horizontal: AppSpacing.space1),
+              padding: EdgeInsets.only(
+                top: AppSpacing.space2,
+                bottom: pillVisible ? 64 : AppSpacing.space2,
+                left: AppSpacing.space1,
+                right: AppSpacing.space1,
+              ),
               itemCount: combined.length,
               itemBuilder: (context, index) {
                 final item = combined[index];
