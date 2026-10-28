@@ -647,10 +647,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
   }
 
   Widget _buildOrderCard(order_model.Order order) {
+    // P70: compact card — number + badges + total on one line, a single
+    // muted meta line, a tighter articles box, and icon-only actions.
     return Card(
       elevation: 0,
       margin: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.space2, vertical: AppSpacing.space1 + 2),
+          horizontal: AppSpacing.space2, vertical: AppSpacing.space0 + 2),
       color: order.isDeleted ? AppColors.dangerLight : AppColors.surface0,
       shape: RoundedRectangleBorder(
         borderRadius: AppRadius.rLg,
@@ -660,122 +662,59 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
         ),
       ),
       child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.space4),
+        padding: const EdgeInsets.all(AppSpacing.space3),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(AppSpacing.space2 + 2),
-                  decoration: BoxDecoration(
-                    color: order.isDeleted
-                        ? AppColors.dangerLight
-                        : AppColors.successLight,
-                    borderRadius: AppRadius.rMd,
-                  ),
-                  child: Icon(
-                    Icons.receipt_long_outlined,
-                    color: order.isDeleted
-                        ? AppColors.danger
-                        : AppColors.success,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.space3),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                  child: Wrap(
+                    spacing: AppSpacing.space2,
+                    runSpacing: AppSpacing.space1,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       Text('Commande N° ${order.orderNumber}',
                           style: const TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 17)),
-                      if (order.isEdited || order.isDeleted)
-                        Padding(
-                          padding: const EdgeInsets.only(top: AppSpacing.space1 + 2),
-                          child: Wrap(
-                            spacing: AppSpacing.space1 + 2,
-                            children: [
-                              if (order.isEdited)
-                                _buildBadge('MODIFIÉE', AppColors.warning),
-                              if (order.isDeleted)
-                                _buildBadge('SUPPRIMÉE', AppColors.danger),
-                            ],
-                          ),
-                        ),
+                              fontWeight: FontWeight.bold, fontSize: 15)),
+                      if (order.isEdited)
+                        _buildBadge('MODIFIÉE', AppColors.warning),
+                      if (order.isDeleted)
+                        _buildBadge('SUPPRIMÉE', AppColors.danger),
                     ],
                   ),
                 ),
-                IconButton(
-                  icon: Icon(Icons.edit_outlined,
-                      color: order.isDeleted
-                          ? AppColors.ink4
-                          : AppColors.primary),
-                  onPressed: order.isDeleted ? null : () => _editOrder(order),
-                  tooltip: 'Modifier',
-                ),
-                IconButton(
-                  icon: Icon(Icons.delete_outline,
-                      color: order.isDeleted ? AppColors.ink4 : AppColors.danger),
-                  onPressed:
-                      order.isDeleted ? null : () => _deleteOrder(order),
-                  tooltip: 'Supprimer',
-                ),
-              ],
-            ),
-            const Divider(height: AppSpacing.space6),
-            Row(
-              children: [
-                const Icon(Icons.schedule, size: 15, color: AppColors.ink3),
-                const SizedBox(width: AppSpacing.space1 + 2),
-                Flexible(
-                  child: Text(
-                    order.date.toLocal().toString().split('.')[0],
-                    style: const TextStyle(color: AppColors.ink2, fontSize: 13),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.space1),
-            Row(
-              children: [
-                const Icon(Icons.person_outline,
-                    size: 15, color: AppColors.ink3),
-                const SizedBox(width: AppSpacing.space1 + 2),
-                Flexible(
-                  child: Text(
-                    'Staff : ${order.user.target?.name ?? "Inconnu"}',
-                    style: const TextStyle(color: AppColors.ink2, fontSize: 13),
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.space1),
-            Row(
-              children: [
-                const Icon(Icons.shopping_bag_outlined,
-                    size: 15, color: AppColors.ink3),
-                const SizedBox(width: AppSpacing.space1 + 2),
-                Text(
-                  'Articles : ${order.items.length}',
-                  style: const TextStyle(color: AppColors.ink2, fontSize: 13),
-                ),
-                const Spacer(),
+                const SizedBox(width: AppSpacing.space2),
                 Text(
                   '${order.items.fold<double>(0, (sum, item) => sum + calculateItemTotal(item)).toStringAsFixed(2)} DH',
                   style: const TextStyle(
                       fontWeight: FontWeight.bold,
-                      fontSize: 17,
+                      fontSize: 16,
                       color: AppColors.success),
                 ),
               ],
             ),
-            const SizedBox(height: AppSpacing.space3),
+            const SizedBox(height: AppSpacing.space1),
+            Row(
+              children: [
+                const Icon(Icons.schedule, size: 13, color: AppColors.ink3),
+                const SizedBox(width: AppSpacing.space1 + 2),
+                Flexible(
+                  child: Text(
+                    '${DateFormat('dd/MM HH:mm').format(order.date.toLocal())}  ·  Staff : ${order.user.target?.name ?? "Inconnu"}  ·  ${order.items.length} art.',
+                    style:
+                        const TextStyle(color: AppColors.ink3, fontSize: 12),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.space2),
             Container(
               width: double.infinity,
-              padding: const EdgeInsets.all(AppSpacing.space3),
+              padding: const EdgeInsets.all(AppSpacing.space2),
               decoration: BoxDecoration(
                 color: AppColors.surface2,
                 borderRadius: AppRadius.rMd,
@@ -783,22 +722,16 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Articles :',
-                      style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: 12.5,
-                          color: AppColors.ink2)),
-                  const SizedBox(height: AppSpacing.space1 + 2),
                   for (final item in order.items)
                     Padding(
-                      padding:
-                          const EdgeInsets.only(bottom: AppSpacing.space1 + 2),
+                      padding: const EdgeInsets.only(
+                          bottom: AppSpacing.space0 + 2),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
                               '• ${item.productName ?? item.product.target?.name ?? 'Produit Supprimé'}  ${item.price ?? 'N/A'} x ${item.quantity}',
-                              style: const TextStyle(fontSize: 13.5),
+                              style: const TextStyle(fontSize: 12.5),
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis),
                           if (item.resolveExtras().isNotEmpty)
@@ -807,11 +740,12 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                                   (item.isPerUnitExtras ? item.quantity : 1);
                               return Padding(
                                 padding: const EdgeInsets.only(
-                                    left: AppSpacing.space4, top: AppSpacing.space0 + 2),
+                                    left: AppSpacing.space3,
+                                    top: AppSpacing.space0 + 2),
                                 child: Text(
                                   '+ ${extra.name} ${qty > 1 ? "x$qty" : ""} : ${(extra.price * qty).toStringAsFixed(2)} DH',
                                   style: const TextStyle(
-                                      fontSize: 11.5, color: AppColors.ink3),
+                                      fontSize: 11, color: AppColors.ink3),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                 ),
@@ -823,20 +757,49 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: AppSpacing.space3),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.icon(
-                onPressed: order.isDeleted ? null : () => _printOrder(order),
-                icon: const Icon(Icons.print_outlined, size: 18),
-                label: const Text('Imprimer'),
-                style: FilledButton.styleFrom(
-                  backgroundColor: AppColors.primaryDark,
-                  foregroundColor: AppColors.surface0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: AppRadius.rMd),
+            const SizedBox(height: AppSpacing.space1),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                  ),
+                  iconSize: 19,
+                  color: AppColors.primary,
+                  disabledColor: AppColors.ink4,
+                  icon: const Icon(Icons.edit_outlined),
+                  onPressed: order.isDeleted ? null : () => _editOrder(order),
+                  tooltip: 'Modifier',
                 ),
-              ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                  ),
+                  iconSize: 19,
+                  color: AppColors.danger,
+                  disabledColor: AppColors.ink4,
+                  icon: const Icon(Icons.delete_outline),
+                  onPressed:
+                      order.isDeleted ? null : () => _deleteOrder(order),
+                  tooltip: 'Supprimer',
+                ),
+                IconButton(
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(30, 30),
+                  ),
+                  iconSize: 19,
+                  color: AppColors.ink2,
+                  disabledColor: AppColors.ink4,
+                  icon: const Icon(Icons.print_outlined),
+                  onPressed:
+                      order.isDeleted ? null : () => _printOrder(order),
+                  tooltip: 'Imprimer',
+                ),
+              ],
             ),
           ],
         ),
