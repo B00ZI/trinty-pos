@@ -107,6 +107,26 @@ class _HistoryScreenState extends ConsumerState<HistoryScreen> {
       }
     }
 
+    // P70: confirm before any deletion — the small icon in the corner can
+    // no longer wipe an order on one misplaced tap.
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Supprimer la commande N° ${order.orderNumber} ?'),
+        content: const Text('Voulez-vous vraiment supprimer cette commande ?'),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Annuler')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Supprimer',
+                  style: TextStyle(color: AppColors.danger))),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+
     order.isDeleted = true;
     _orderBox.put(order);
   }
